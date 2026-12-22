@@ -1,6 +1,6 @@
 [project]
 name = "meshax"
-version = "0.0.0"
+version = "0.1.0"
 description = "Unstructured triangle meshes and conservative finite-volume operators on them, on NumPy or JAX."
 authors = [
     {name="J. Emmanuel Johnson", email="jemanjohnson34@gmail.com"},
