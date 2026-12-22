@@ -4,7 +4,7 @@ applyTo: "src/**/*.py,tests/**/*.py,scripts/**/*.py"
 
 # Python Coding Standards
 
-The house style is the maintainer's `python-style` skill; `.claude/rules/code.md` ("House style: Python") carries its essentials and the template's documented departures from it. This file is the short form for Copilot.
+The house style is the maintainer's `python-style` skill; `.claude/rules/code.md` ("House style: Python") carries its essentials and the documented departures from it. This file is the short form for Copilot.
 
 ## Modern Python (3.12+)
 
@@ -32,10 +32,6 @@ The house style is the maintainer's `python-style` skill; `.claude/rules/code.md
 | Path handling | `pathlib` (stdlib) |
 | HTTP | `httpx` |
 | Testing | `pytest` |
-
-<!-- template-example: this note is about the bundled example package. -->
-
-> The bundled demo package uses stdlib `argparse` for its CLI rather than `cyclopts`, because the template advertises zero runtime dependencies. Prefer `cyclopts` in a real project where a CLI dependency is acceptable.
 
 ## Comments and naming
 

@@ -3,12 +3,12 @@
   "owner": {
     "name": "jejjohnson"
   },
-  "description": "Claude Code plugins for working with meshax, the example package of meshax.",
+  "description": "The Claude Code plugin of meshax: triangle meshes and finite-volume operators.",
   "plugins": [
     {
       "name": "meshax",
       "source": "./plugins/meshax",
-      "description": "Analyse numeric series on meshax (statistics, smoothing filters, fit / apply transforms and pipelines) instead of re-implementing them: a series-analysis skill and a reuse reviewer."
+      "description": "Discretise on triangle meshes with meshax: a skill that shows what exists and how to use it, and a reuse reviewer."
     }
   ]
 }

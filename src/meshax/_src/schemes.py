@@ -488,7 +488,11 @@ class Muscl(Reconstruction):
 
         x̂_e = x_up + φ_up ∇x_up · (s_e − s_up)
 
-    Second order where the field is smooth, and first order at a front.
+    Second order where the field is smooth, and first order at a front. With
+    [`BarthJespersen`][meshax.BarthJespersen] at cells a positive field stays
+    positive. At vertices it can undershoot by a percent or two on a coast,
+    because a coastal vertex sits on the rim of its own dual cell and has
+    neighbours on one side only.
 
     Attributes:
         gradient: How ∇x is found.

@@ -37,19 +37,22 @@ The same in every repository of the stack; the plugin's reviewers hold the full 
 - Style: names, typing, module layout, errors and JAX idioms match the neighbouring code; nothing a linter already reports.
 - API and boundaries: a removed or renamed public name is marked breaking; imports point down the stack; every import is declared.
 
-<!-- template-example: one bullet under each heading below shows the form; replace them with this repository's own. -->
-
 ### Commands a reviewer may run
 
 - `uv run poe check` runs lint, format, types and every test with the coverage gate; a single file runs with `uv run pytest tests/test_<module>.py -o addopts=`.
 
 ### Conventions no linter sees
 
-- Smoothers never mutate their input and return a new list (`SMOOTHERS` in `tests/test_smoothing.py`).
+- A flux is an area flux (m² s⁻¹), positive from c⁻ to c⁺ at cells and from tail to head at vertices.
+- An operator is a sum over `ControlVolumes`, never a separate loop for vertices and for cells.
+- The host side (`mask.py`, `build.py`, the geometry) is NumPy and may loop; the operators may not call `np.` on a field.
 
 ### Known traps
 
-- A fitted transform used before `fit` must raise `NotFittedError`, never return its input unchanged.
+- The Green-Gauss gradient on a sphere must subtract the cell mean of the edge values, or a constant field gets a radial gradient.
+- `jax.enable_x64()` as a context is not seen by the thread of a host callback: tests set the global flag.
+- einx raises on an axis of length 0 (a mesh with no interior edge).
+- An array that is padded (`vertex_edges`) needs its sign, which is 0 on a pad, in every sum.
 
 ### Do not flag
 

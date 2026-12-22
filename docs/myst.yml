@@ -16,8 +16,8 @@ project:
   id: meshax-docs
   title: meshax
   description: >-
-    Descriptive statistics, smoothing filters, and composable transforms for
-    one-dimensional numeric series — with zero runtime dependencies.
+    Triangle meshes of the sea and conservative finite-volume operators on them,
+    on NumPy or JAX.
   github: https://github.com/jejjohnson/meshax
   authors:
     - name: J. Emmanuel Johnson
@@ -36,16 +36,10 @@ project:
     - title: Guide
       children:
         - file: guide/quickstart.md
-        - file: guide/statistics.md
-        - file: guide/smoothing.md
-        - file: guide/transforms.md
-        - file: guide/cli.md
-    - title: Examples
-      children:
-        - file: notebooks/tour.ipynb
-        - file: notebooks/smoothing_deep_dive.ipynb
+        - file: guide/quasi_geostrophic.md
     - title: Project
       children:
+        - file: design.md
         - file: contributing.md
         - file: agents.md
         - file: changelog.md

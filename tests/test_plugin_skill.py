@@ -4,11 +4,10 @@
 agents in downstream projects read before writing code on the package, so a
 stale name or a broken example there teaches them the wrong API. These tests
 run its worked example, check the numbers its prose quotes, and check that
-every ``mp.X`` / ``meshax.X`` / ``meshax.cli.X`` it and the plugin's
+every ``mx.X`` / ``meshax.X`` / ``meshax.solvers.X`` it and the plugin's
 reviewer name is a current public name.
 
-On adoption, point ``SKILL`` / ``AGENT`` at your plugin, ``_ALIASES`` /
-``_NAME`` at your package, and rewrite the claims below from your prose.
+The guides are run too, since their code is what people copy.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ import importlib
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 
@@ -28,48 +28,49 @@ if not SKILL.is_file():
     # A built distribution ships tests/ without the repository root.
     pytest.skip("the plugin is not present", allow_module_level=True)
 
-_ALIASES = {"mp": "meshax"}
+_ALIASES = {"mx": "meshax"}
 # Not preceded by a word character, dot or slash, so URLs do not match.
-_NAME = re.compile(r"(?<![\w./])(mp|meshax\.cli|meshax)\.([A-Za-z_]\w*)")
+_NAME = re.compile(
+    r"(?<![\w./])(mx|meshax\.solvers|meshax\.build|meshax)\.([A-Za-z_]\w*)"
+)
 _BLOCKS = re.compile(r"```python\n(.*?)```", re.S)
 
 
-# The example is pure Python on 20 numbers and runs in milliseconds, so it
-# sits in the fast tier; an example that fits or compiles for over a second
-# would be marked ``@pytest.mark.slow``.
 @pytest.mark.docs
 def test_worked_example_runs_and_its_claims_hold() -> None:
-    (block,) = [b for b in _BLOCKS.findall(SKILL.read_text()) if "readings" in b]
-    ns: dict = {}
-    exec(block, ns)
-    raw, clean = ns["raw"], ns["clean"]
-    # The prose quotes rounded values of exact computations on fixed data, so
-    # each check rounds to the digits the prose gives.
-    # "drags the raw mean to 25.27 °C and the standard deviation to 16.4,
-    # while the median stays at 21.7"
-    assert round(raw.mean, 2) == 25.27
-    assert round(raw.std, 1) == 16.4
-    assert round(raw.median, 1) == 21.7
-    # "the cleaned maximum is 22.9, the standard deviation 0.90"
-    assert clean.maximum == 22.9
-    assert round(clean.std, 2) == 0.90
-    # "the moving average smears it over three samples near 46"
-    assert [round(v) for v in ns["smeared"] if v > 30] == [46, 46, 46]
-    # "1.8 to 2.5 training standard deviations above the training mean, so
-    # the ±3 clip leaves them alone"
-    z_test = ns["z_test"]
-    assert (round(min(z_test), 1), round(max(z_test), 1)) == (1.8, 2.5)
-    assert max(abs(z) for z in [*ns["z_train"], *z_test]) < 3.0
-    # "RunningStats agrees with summarize": Welford's update and the two-pass
-    # formula differ only by float rounding (~1e-16 relative here).
-    running = ns["running"]
-    assert running.mean == pytest.approx(clean.mean, rel=1e-12)
-    assert running.std == pytest.approx(clean.std, rel=1e-12)
-    # The user-defined transform is a Transform without a base class, and an
-    # unfitted Standardize raises rather than passing data through.
-    assert isinstance(ns["Difference"](), ns["mp"].Transform)
-    assert len(ns["steps"]) == len(ns["test"]) - 1
-    assert ns["message"].startswith("Standardize is not fitted")
+    (block,) = _BLOCKS.findall(SKILL.read_text())
+    found: dict = {}
+    exec(block, found)
+    # "There are 2 coasts"
+    assert found["n_coasts"] == 2
+    # "the streamfunction is negative where the vorticity is positive"
+    inside = found["mesh"].interior
+    assert (np.asarray(found["streamfunction"])[inside] < 0.0).all()
+    # "the budget is zero to rounding", of a sum of some 400 terms
+    assert abs(found["budget"]) < 1e-13 * found["scale"]
+
+
+@pytest.mark.docs
+@pytest.mark.parametrize("name", ["quickstart", "quasi_geostrophic"])
+def test_guide_runs_and_prints_what_it_says(
+    name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = (ROOT / "docs" / "guide" / f"{name}.md").read_text()
+    found: dict = {}
+    for block in _BLOCKS.findall(text):
+        exec(block, found)
+    printed = capsys.readouterr().out.splitlines()
+    expected = {
+        "quickstart": ["2 True True", "28100.0"],
+        "quasi_geostrophic": ["True", "True"],
+    }
+    assert printed == expected[name]
+
+
+@pytest.mark.docs
+def test_readme_has_the_example_of_the_quickstart() -> None:
+    guide = (ROOT / "docs" / "guide" / "quickstart.md").read_text()
+    assert _BLOCKS.findall(guide)[0] in (ROOT / "README.md").read_text()
 
 
 @pytest.mark.docs
@@ -81,7 +82,7 @@ def test_named_api_is_current(path: Path) -> None:
         module = importlib.import_module(module_name)
         if attr in getattr(module, "__all__", dir(module)):
             continue
-        try:  # a submodule path such as ``meshax.cli``
+        try:  # a submodule path such as ``meshax.solvers``
             importlib.import_module(f"{module_name}.{attr}")
         except ImportError:
             stale.append(f"{module_name}.{attr}")

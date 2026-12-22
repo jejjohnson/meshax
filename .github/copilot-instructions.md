@@ -1,17 +1,13 @@
 # Copilot Instructions
 
-Read [`AGENTS.md`](../AGENTS.md) at the repository root first: it is the single source of truth for every coding agent working here (the module map, "reuse before you write", the contracts, the tests that enforce them, commands, the pre-commit checklist, the two-tool docs, git and PR rules). Rules that matter only for some files are in `.claude/rules/`; `AGENTS.md` has the table of which file to read before you change what. Passages marked `<!-- template-example: … -->` in either describe the bundled example package and are rewritten when the template is adopted.
+Read [`AGENTS.md`](../AGENTS.md) at the repository root first: it is the single source of truth for every coding agent working here (the module map, "reuse before you write", the contracts, the tests that enforce them, commands, the pre-commit checklist, the two-tool docs, git and PR rules). Rules that matter only for some files are in `.claude/rules/`; `AGENTS.md` has the table of which file to read before you change what.
 
 The essentials, in case you only read this file:
 
-<!-- template-example: the module map and contracts of the example package. -->
-
-- One package, `src/meshax/`, dependency-free, with modules that import only downward: `_typing` → `exceptions` → `utils` → `stats` / `smoothing` → `transforms` → `cli`. Search [`docs/api/capabilities.md`](../docs/api/capabilities.md) before writing a helper.
-- Keep the contracts in `.claude/rules/code.md`:
-  - **public functions** validate once, at the boundary, with the `utils` validators, raise `ValidationError` naming the argument, and return a new list without mutating their input;
-  - **transforms** satisfy the `Transform` protocol structurally; fitted ones raise `NotFittedError` before `fit`, and `fit` returns `self`;
-  - **CLI** subcommands write to the injected streams and return an exit status; library errors become exit 1, usage errors exit 2;
-  - every exception derives from `MeshaxError` and its stdlib base.
+- One package, `src/meshax/`, with the code in `_src/` and imports that only point down: `topology` → `mesh` → `mask`, `build`, `geometry` → `boundary`, `operators` → `schemes`, `solvers`. Search [`docs/api/capabilities.md`](../docs/api/capabilities.md) before writing a helper.
+- `import meshax` works without JAX and SciPy; an extra is imported inside the function that needs it.
+- Operators are `(field, geometry, *, at)` and sum fluxes over `ControlVolumes`, so totals are kept. A flux is an area flux, positive from c⁻ to c⁺ or from tail to head.
+- Every exception derives from `MeshaxError` and its stdlib base.
 
 The rules for every project:
 
@@ -22,5 +18,5 @@ The rules for every project:
 - Partial test runs need `--no-cov` (the 90 % coverage gate fails a subset).
 - Never push or merge to `main` unless told to; never replace an existing PR description, only append to it.
 - No AI attribution: no `Co-Authored-By:` trailer for an AI and no "Generated with …" line, unless asked. PR descriptions open with why, then a small before/after table; one `Closes #N` line per issue.
-- Step-by-step recipes (adopt the template, add a function, transform, CLI command, guide page or notebook; pre-PR check; review) are plain Markdown in `.claude/skills/<name>/SKILL.md`, and the two review checklists in `.claude/agents/`; follow them as written.
+- Step-by-step recipes (add an operator, a scheme, a guide page or a notebook; pre-PR check; review) are plain Markdown in `.claude/skills/<name>/SKILL.md`, and the two review checklists in `.claude/agents/`; follow them as written.
 - Path-scoped standards live in `.github/instructions/`; code review follows [`CODE_REVIEW.md`](../CODE_REVIEW.md).

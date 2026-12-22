@@ -1,45 +1,35 @@
 # meshax
 
-> Descriptive statistics, smoothing filters and composable transforms for one-dimensional numeric series, with zero runtime dependencies. Batch statistics (`summarize`, `quantile`, `zscores`) and a streaming accumulator (`RunningStats`); moving-average, median and exponential smoothing with explicit boundary padding; and fit / apply transforms (`Standardize`, `MinMaxScale`, `Clip`, `MovingAverage`) that compose into a `Pipeline`, plus a `meshax` command-line tool. It is the worked example of the meshax project template. Use these instead of hand-writing statistics loops, rolling windows, validators and scalers.
+> Triangle meshes of the sea and conservative finite-volume operators on them, on NumPy or JAX: cut a mesh to a coastline, measure it once, then advect, diffuse, differentiate and invert on it. The unstructured twin of gridax. Use it instead of hand-writing edge tables, cotangent weights, flux divergences and limiters.
 
-One package, `meshax` (import `meshax as mp`), installed from GitHub: `uv add "meshax @ git+https://github.com/jejjohnson/meshax.git"`. Before writing a helper, search the capability index — every public name with a one-line summary. Code you add should keep three rules:
+One package, `meshax` (import `meshax as mx`), installed from GitHub: `uv add "meshax[jax,scipy] @ git+https://github.com/jejjohnson/meshax"`. The base install needs no JAX. Rules for code built on it:
 
-- **Inputs are never mutated:** no function changes the series it is given, and any sequence of numbers is accepted; the series-to-series functions and every `apply` return a new list.
-- **Fit, then apply:** `Standardize` and `MinMaxScale` learn from `fit(train)` (which returns the transform) and raise `NotFittedError` if applied before it; reuse the fitted object on new data.
-- **Transforms are structural:** anything with `apply(series) -> list[float]` is a `Transform` and composes in a `Pipeline`, with no base class; bad input raises `ValidationError` (a `ValueError`), and every error is a `MeshaxError`.
-
-Claude Code users can install the `meshax` plugin: `/plugin marketplace add jejjohnson/meshax`, then `/plugin install meshax@meshax`.
+- **Say where a field lives:** every operator takes `at="vertex"` or `at="cell"`, and the flux must match: `dual_flux_from_streamfunction` for vertices, `area_flux_from_streamfunction` for cells.
+- **A flux is an area flux** in m² s⁻¹, already multiplied by the length of the face, positive from the first control volume to the second.
+- **`stiffness_apply` is −∇² integrated over the dual cells**, so the potential vorticity equation ∇²ψ − ψ/L_d² = q has the right-hand side −vertex_area × q.
+- **Boundary conditions are per edge tag**; a tag that is not named is a wall.
 
 ## Start here
 
-- [Home](https://jejjohnson.github.io/meshax/): what the package does, the three layers, its design rules
-- [Quickstart](https://jejjohnson.github.io/meshax/quickstart/): every feature in five minutes
-- [Capability index](https://jejjohnson.github.io/meshax/reference/capabilities/): every public name, grouped by module, with a summary
-- [Building with agents](https://jejjohnson.github.io/meshax/agents/): the Claude Code plugin, this file, and rules to paste into your project's AGENTS.md
-- [Guided tour](https://jejjohnson.github.io/meshax/tour/): the whole public API on one dataset
-
-## Guides
-
-- [Statistics](https://jejjohnson.github.io/meshax/statistics/): batch and streaming statistics, `ddof`, numerical stability
-- [Smoothing](https://jejjohnson.github.io/meshax/smoothing/): the three filters and the padding strategies
-- [Transforms](https://jejjohnson.github.io/meshax/transforms/): the fit / apply lifecycle, pipelines, writing your own transform
-- [Command-line interface](https://jejjohnson.github.io/meshax/cli/): `meshax summarize` and `meshax smooth`, exit codes
+- [Home](https://jejjohnson.github.io/meshax/): what the package does
+- [Quickstart](https://jejjohnson.github.io/meshax/quickstart/): a tracer round an island, schemes, open boundaries
+- [Quasi-geostrophic model](https://jejjohnson.github.io/meshax/quasi-geostrophic/): the elliptic solve, the time step and gradients
+- [Design](https://jejjohnson.github.io/meshax/design/): the decisions, the limits and what is left out
+- [Capability index](https://jejjohnson.github.io/meshax/reference/capabilities/): every public name with a summary
 
 ## API reference
 
 - [Overview](https://jejjohnson.github.io/meshax/reference/)
-- [Statistics](https://jejjohnson.github.io/meshax/reference/stats/): `summarize`, `Summary`, `quantile`, `zscores`, `RunningStats`
-- [Smoothing](https://jejjohnson.github.io/meshax/reference/smoothing/): `moving_average`, `exponential_moving_average`, `median_filter`, `Padding`
-- [Transforms](https://jejjohnson.github.io/meshax/reference/transforms/): `Standardize`, `MinMaxScale`, `Clip`, `MovingAverage`, `Pipeline`, `chain`
-- [Utilities](https://jejjohnson.github.io/meshax/reference/utils/): validators, `Window`, `timer`
-- [Protocols](https://jejjohnson.github.io/meshax/reference/typing/): `Series`, `Transform`, `Fittable`
-- [Exceptions](https://jejjohnson.github.io/meshax/reference/exceptions/): `MeshaxError` and its subclasses
-- [CLI](https://jejjohnson.github.io/meshax/reference/cli/): `main`, `build_parser`
+- [Mesh and coast](https://jejjohnson.github.io/meshax/reference/mesh/)
+- [Geometry](https://jejjohnson.github.io/meshax/reference/geometry/)
+- [Operators](https://jejjohnson.github.io/meshax/reference/operators/)
+- [Transport](https://jejjohnson.github.io/meshax/reference/schemes/)
+- [Building meshes](https://jejjohnson.github.io/meshax/reference/build/)
+- [Solvers](https://jejjohnson.github.io/meshax/reference/solvers/)
+- [Exceptions](https://jejjohnson.github.io/meshax/reference/exceptions/)
 
 ## Optional
 
-- [Smoothing deep dive](https://jejjohnson.github.io/meshax/smoothing-deep-dive/)
+- [Building with agents](https://jejjohnson.github.io/meshax/agents/)
 - [Contributing](https://jejjohnson.github.io/meshax/contributing/)
 - [Source code](https://github.com/jejjohnson/meshax)
-
-<!-- template-example: this file describes the bundled example package; rewrite it for your package on adoption, and check every URL against the built site. -->

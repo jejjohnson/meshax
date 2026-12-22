@@ -1,125 +1,65 @@
 ---
 name: discretise-with-meshax
-description: Analyse one-dimensional numeric series with meshax — descriptive statistics (summarize, quantile, z-scores) and streaming accumulators, moving-average, median and exponential smoothing with explicit boundary padding, and fit / apply transforms (standardise, min-max scale, clip, smooth) composed into pipelines, plus its command-line interface. Use whenever a task summarises, smooths, rescales or cleans a numeric series in a project that uses (or could use) meshax.
+description: Discretise on a triangle mesh with meshax — cut a mesh to a coastline, measure it, advect and diffuse a tracer, take gradients and curls, and turn potential vorticity into a streamfunction, on NumPy or JAX. Use when a task needs an unstructured or coastal mesh, a finite-volume operator on triangles, a cotangent Laplacian or an elliptic solve on a mesh.
 ---
 
-<!-- template-example: this whole plugin describes the bundled example package; on adoption, rewrite it for your package (rename the skill to <verb>-with-<yourpackage>, keep the structure: find it, what lives where, the rules, a worked example that runs, a "don't write it" table, a self-check). -->
+# Discretise with meshax
 
-# Series analysis on meshax
+`import meshax as mx`. For a regular grid use gridax instead.
 
-meshax turns the usual loops over a list of numbers — a mean and variance, a rolling median, a z-score scaler fitted on one split and applied to another — into small, validated, pure functions and composable transforms, with no runtime dependencies. Before writing a statistic, a smoothing loop, a validator or a scaler, look it up:
+## Rules
 
-1. **The capability index** lists every public name with a one-line summary:
-   <https://jejjohnson.github.io/meshax/reference/capabilities/>.
-   Or list the installed version:
-
-   ```python
-   import importlib
-   import inspect
-
-   for name in ("meshax", "meshax.cli"):
-       module = importlib.import_module(name)
-       for attr in getattr(module, "__all__", []):
-           if attr.startswith("_"):
-               continue  # __version__
-           doc = (inspect.getdoc(getattr(module, attr)) or "").split("\n")[0]
-           print(f"{name}.{attr}: {doc}")
-   ```
-
-2. Compose what exists. Install it from GitHub: `uv add "meshax @ git+https://github.com/jejjohnson/meshax.git"`.
-
-## What lives where
-
-| You need… | Use |
-|---|---|
-| Count, mean, variance, standard deviation, min / max, median | `mp.summarize(series, ddof=1)` → a frozen `Summary` (`.std`, `.spread`, `.to_dict()`) |
-| A quantile, z-scores | `mp.quantile(series, q)` (linear interpolation, NumPy's default), `mp.zscores` |
-| Statistics over a stream, in constant memory | `mp.RunningStats().update(x)` / `.update_many(xs)` (Welford) |
-| A rolling mean, a rolling median, an exponential smoother | `mp.moving_average`, `mp.median_filter` (removes isolated spikes), `mp.exponential_moving_average` (causal) |
-| Control over the ends of a smoothed series | `padding=` one of `mp.Padding` (`"edge"`, `"zero"`, `"reflect"`, `"none"`) |
-| Standardise or rescale with parameters learned on one split | `mp.Standardize` (with `inverse`), `mp.MinMaxScale`; `.fit(train)` then `.apply(test)` |
-| Clamp, or smooth inside a pipeline | `mp.Clip`, `mp.MovingAverage` |
-| Several steps in order, fitted step by step | `mp.chain(a, b, ...)` or `mp.Pipeline([...])`; append a step with the pipe operator |
-| Validate input in your own code | `mp.as_floats`, `mp.require_non_empty`, `mp.require_positive` |
-| A fixed-size sliding buffer, a wall-clock timer | `mp.Window`, `mp.timer` |
-| The same from the shell | `meshax summarize data.txt --json`, `meshax smooth data.txt --method median --window 5` |
-
-## The rules your code must keep
-
-- **Inputs are never mutated.** No function or method changes the series it is given, and any sequence of numbers (`list`, `tuple`, `range`) is accepted. The series-to-series functions and every `apply` return a new list; `summarize` returns a `Summary`, `quantile` a float, and `fit` the transform itself.
-- **Fit, then apply.** `Standardize` and `MinMaxScale` learn from `fit` and raise `mp.NotFittedError` if applied before it; `fit` returns the transform, so `scaler = mp.Standardize().fit(train)` keeps it fitted. Fit on training data only, and reuse the fitted object on new data.
-- **Transforms are structural.** Anything with an `apply(series) -> list[float]` method is a `mp.Transform` and composes in a pipeline: no base class to inherit.
-- **Errors are typed.** Bad input raises `mp.ValidationError` (a `ValueError`), empty input `mp.EmptySeriesError`; catch `mp.MeshaxError` for all of them.
-- **Degenerate data is an error, not a `nan`**: a constant series cannot be standardised, `ddof` must be smaller than the count, `window` no longer than the series.
+1. **Order of work**: points → triangulate → `mx.select_cells` → `mx.clean` → `mx.tag_edges` → `mx.plane_geometry`, once, then operators in the time loop.
+2. **Say where a field lives**: `at="vertex"` (dual cells; elliptic models) or `at="cell"` (triangles; bounded tracers).
+3. **The flux matches the place**: `mx.dual_flux_from_streamfunction` for vertices, `mx.area_flux_from_streamfunction` for cells. It is an area flux in m² s⁻¹.
+4. **Signs**: `mx.stiffness_apply` is −∇² integrated over the dual cells, so ∇²ψ − ψ/L² = q has the right-hand side `-geometry.vertex_area * q`.
+5. **Boundary conditions go per tag**; a tag that is not named is a wall.
+6. meshax returns tendencies. Take the time step from integrix.
 
 ## Worked example
 
 ```python
-from dataclasses import dataclass
+import numpy as np
 
-import meshax as mp
+import meshax as mx
+from meshax import build, solvers
 
+# --- a square sea of 100 km with an island in the middle ---
+points = build.lattice((0.0, 0.0, 1.0e5, 1.0e5), 5.0e3)
+covering = build.triangulate(points)
+from_middle = np.linalg.norm(mx.cell_centroids(covering) - 5.0e4, axis=1)
+mesh = mx.clean(mx.select_cells(covering, from_middle > 1.5e4, boundary_tag="coast"))
+geometry = mx.plane_geometry(mesh)
+n_coasts = len(mx.boundary_loops(mesh))
 
-# Hourly temperatures (°C) with one sensor glitch at index 10
-readings = [20.1, 20.4, 20.2, 20.8, 21.0, 20.7, 21.3, 21.1, 21.6, 21.4]
-readings += [95.0, 21.9, 22.1, 21.8, 22.4, 22.6, 22.3, 22.9, 23.0, 22.8]
+# --- potential vorticity to streamfunction, ψ = 0 on the coasts ---
+vorticity = 1.0e-5 * np.exp(-mesh.vertices[:, 0] / 3.0e4)
+operator = solvers.helmholtz_operator(
+    geometry, shift=1.0 / 2.0e4**2, boundary={"coast": mx.Dirichlet(0.0)}
+)
+streamfunction = solvers.solve_helmholtz(
+    operator, -geometry.vertex_area * vorticity, solver=solvers.HostLU()
+)
 
-# 1. Describe the raw series: the glitch drags the mean, not the median
-raw = mp.summarize(readings)  # frozen Summary: count, mean, variance, ...
-
-# 2. Remove the spike: the median filter discards it, a moving average
-#    would smear it over three samples
-cleaned = mp.median_filter(readings, window=3)  # new list, same length
-smeared = mp.moving_average(readings, window=3)
-clean = mp.summarize(cleaned)
-
-# 3. Fit a pipeline on the first 14 hours, apply it to the last 6
-train, test = cleaned[:14], cleaned[14:]
-pipeline = mp.chain(mp.Standardize(), mp.Clip(lower=-3.0, upper=3.0))
-z_train = pipeline.fit_apply(train)
-z_test = pipeline.apply(test)  # reuses the training mean and std
-
-# 4. The same statistics, streamed one value at a time
-running = mp.RunningStats().update_many(cleaned)
-
-
-# 5. Your own transform composes without a base class
-@dataclass(frozen=True, slots=True)
-class Difference:
-    def apply(self, series: mp.Series) -> list[float]:
-        values = mp.as_floats(series)
-        return [b - a for a, b in zip(values, values[1:])]
-
-
-steps = (pipeline | Difference()).apply(test)  # hour-to-hour change, in std units
-
-# 6. Using a fitted transform before fit is an error, not a silent no-op
-try:
-    mp.Standardize().apply(test)
-except mp.NotFittedError as err:
-    message = str(err)
+# --- carry the vorticity with its own current ---
+flux = mx.dual_flux_from_streamfunction(np.asarray(streamfunction), geometry)
+tendency = mx.advect(vorticity, flux, geometry, at="vertex", scheme=mx.Muscl())
+budget = mx.area_sum(tendency, geometry, at="vertex")
+scale = mx.area_sum(np.abs(tendency), geometry, at="vertex")
 ```
 
-The glitch drags the raw mean to 25.27 °C and the standard deviation to 16.4, while the median stays at 21.7. The median filter removes it outright (the cleaned maximum is 22.9, the standard deviation 0.90), where the moving average smears it over three samples near 46. The last six hours sit 1.8 to 2.5 training standard deviations above the training mean, so the ±3 clip leaves them alone, and `RunningStats` agrees with `summarize` on the cleaned series.
+There are 2 coasts, the streamfunction is negative where the vorticity is positive, and the budget is zero to rounding.
 
-## Don't write it — use meshax
+## Do not write it, use meshax
 
-| Don't write… | Use |
+| You are about to write… | Use |
 |---|---|
-| `sum(xs) / len(xs)`, a variance loop, `sorted(xs)[len(xs) // 2]` | `mp.summarize(xs)` (`.mean`, `.variance`, `.median`) |
-| `[sum(xs[i - 1 : i + 2]) / 3 for i in ...]` and edge cases | `mp.moving_average(xs, window=3, padding="edge")` |
-| A rolling `statistics.median` over a `deque` | `mp.median_filter(xs, window)` |
-| `(x - mean) / std` with the mean and std kept in variables | `mp.Standardize().fit(train)`, then `.apply(test)` and `.inverse(...)` |
-| `max(lo, min(hi, x))` in a comprehension | `mp.Clip(lower=lo, upper=hi).apply(xs)` |
-| A list of functions applied in a loop | `mp.chain(...)` / `mp.Pipeline([...])` |
-| `if not xs: raise ValueError(...)`, `[float(x) for x in xs]` | `mp.require_non_empty(xs)`, `mp.as_floats(xs)` |
+| a dictionary of edges, a list of neighbours | the tables of `mx.TriMesh` |
+| triangle areas, cotangents, dual cells | `mx.plane_geometry`, `mx.sphere_geometry` |
+| a loop that sums fluxes over triangles | `mx.divergence`, `mx.advect`, `mx.diffuse` |
+| a gradient on a mesh | `mx.gradient`, `mx.LeastSquares`, `mx.cell_gradient` |
+| a limiter | `mx.BarthJespersen`, `mx.Venkatakrishnan` in `mx.Muscl` |
+| a sparse matrix and `spsolve` | `solvers.solve_helmholtz`, `solvers.solve_poisson` |
+| a check of the mesh | `mx.quality` |
 
-## Self-check before you finish
-
-- No hand-written mean, variance, quantile or rolling loop remains where a meshax function does the job.
-- Every scaler is fitted on training data only, and the fitted object (not a new one) is applied to new data.
-- The caller's lists are unchanged after your code runs.
-- Errors you catch are `mp.MeshaxError` subclasses, not a bare `except`.
-
-If meshax lacks what you need, keep your addition small and shaped like it (a pure function that validates with `mp.require_non_empty`, or a class with `apply`) and consider proposing it upstream at
-<https://github.com/jejjohnson/meshax/issues>.
+Every public name: <https://jejjohnson.github.io/meshax/reference/capabilities/>.

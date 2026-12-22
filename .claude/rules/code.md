@@ -8,77 +8,57 @@ paths:
 
 ## What it is built on
 
-<!-- template-example: one row per library your package uses, with the rule it brings. -->
-
-Each foundation brings a rule. Breaking one runs fine on your example and fails in someone else's pipeline or in CI.
-
 | Foundation | The package uses it for | The rule it brings |
 |---|---|---|
-| **Python ≥ 3.12 standard library** | PEP 695 `type` aliases and generics (`class Window[T]`), `typing.Self`, `enum.StrEnum`, `math.fsum`, `statistics.median` | No runtime dependency for what the standard library already does. |
-| **`dataclasses`** | `Summary`, every transform, `RunningStats`, `Elapsed` | `slots=True` always; `frozen=True` for values and stateless objects; a fitted transform keeps what it learned in `init=False` fields with a trailing underscore (`mean_`) defaulting to `None`; validation in `__post_init__`. |
-| **`typing.Protocol`** (`runtime_checkable`) | `Transform`, `Fittable` | Structural, not nominal: no base class, no registry. `isinstance` only checks that the attribute exists, so code that relies on a protocol also checks the attribute is callable (as `Pipeline.__post_init__` does). |
-| **`argparse`** | `meshax.cli` | Output goes to the injected streams, `main` returns an exit status instead of calling `sys.exit`. |
-| **pytest + `--doctest-modules`** | The suite and every docstring `Examples:` block | An example's expected output is what the code prints; a stale example is a failing test. |
+| **pipekit-array** (`pipekit_array.arrays`) | `namespace_of`, `constants_like`, `register_record` | A field picks the backend. Geometry is NumPy and is moved to the field's backend and dtype with `metric_like`. |
+| **einx** | Sums, products and rearranges on both backends | No `axis=`, `.T` or `reshape`. It fails on an axis of length 0: guard it. |
+| **Frozen dataclasses** | Meshes, geometry, schemes, conditions | They become JAX pytrees through `register_record` when JAX is imported; the topology is a static, hashed field. |
+| **geophysix, functax** | The Earth's radius; the icosphere | No radius typed by hand. |
+| **gaussx, lineax** | `meshax.solvers` | The solver argument is any gaussx strategy; the matrix is a tagged lineax operator. |
+| **SciPy** | Delaunay, `splu` | Host only, behind the `scipy` extra. |
 
 ## Reuse before you write
 
-<!-- template-example: this table maps hand-rolled code to the example's names; rebuild it for your package. -->
-
 | You are about to write… | Use instead |
 |---|---|
-| `[float(v) for v in series]`, an emptiness check, an `if window <= 0` guard | `as_floats`, `require_non_empty`, `require_positive` (`meshax.utils`); they raise `ValidationError` / `EmptySeriesError` with the uniform `'name' must …` message |
-| A mean, variance, min / max or median loop | `summarize` (→ `Summary`, with `std`, `spread`, `to_dict()`); `quantile`; `zscores`; one value at a time, `RunningStats` |
-| `math.fsum(values) / len(values)` that must survive overflow | `stats._mean` (rescales by a power of two when the sum overflows) |
-| A rolling mean, rolling median or exponential smoother | `moving_average`, `median_filter`, `exponential_moving_average` |
-| Padding a series at its ends | the `Padding` strategies (`edge`, `zero`, `reflect`, `none`) through `smoothing._pad`, `_reflect_index`; `_validate_window`, `_as_padding` for the arguments |
-| A `collections.deque(maxlen=…)` buffer | `Window[T]` |
-| `(x - mean) / std`, min–max scaling, clamping | `Standardize` (with `inverse`), `MinMaxScale`, `Clip` |
-| A list of steps applied in order, a base class for "things with `apply`" | `Pipeline`, `chain`, a pipeline composed with the `or` operator (`Pipeline.__or__`); satisfy the `Transform` protocol structurally |
-| A new exception for bad input or a missing `fit` | `ValidationError`, `EmptySeriesError`, `NotFittedError` |
-| `time.perf_counter()` bookkeeping | `timer()` → `Elapsed` |
-| Reading numbers from a file or stdin for the CLI, a non-negative-int option | `cli._read_values` (finite values only), `cli._non_negative_int` |
+| A dictionary of edges, a list of neighbours, a sign per edge | `Topology` (`edge_vertices`, `edge_cells`, `cell_edges`, `cell_edge_sign`, `vertex_edges`, `vertex_edge_sign`, `vertex_neighbours`) |
+| A branch on vertex or cell in an operator | `control_volumes(geometry, at)` and its `outflow` |
+| Triangle areas, cotangents, edge lengths, dual areas | the fields of `MeshGeometry`; `double_area`, `flat_cell_area` |
+| A sum of fluxes over the faces of a volume | `divergence`; the difference across a face, `face_difference` |
+| A check of a field's length or of a tag | `check_length`, `check_tags` |
+| A sparse stiffness matrix | `solvers.stiffness_operator`, or `stiffness_apply` without a matrix |
+| The number of islands, connected parts | `boundary_loops`, `quality`, `connected_components` |
 
 ## The contracts
 
-<!-- template-example: the contracts below are the example's extension points; replace them with your package's. -->
+### 1. Operators
 
-Everything composes because it keeps these contracts; the tests in "What enforces them" (`.claude/rules/tests.md`) check most of them.
+- `name(field, geometry, *, at)`, with leading batch axes, and a result in the field's backend and dtype.
+- Written once over `ControlVolumes` when it serves both places. A tendency is a `divergence` of something, so its area sum is zero in a closed basin.
+- Signs: a flux is positive from c⁻ to c⁺ at cells and from tail to head at vertices; `stiffness_apply` is −∇² integrated over the dual cells.
 
-### 1. Public functions
+### 2. Schemes
 
-- **Validate once, at the boundary.** A public function coerces and checks its inputs through the `utils` validators (`require_non_empty(series)`, `require_positive(window, name="window")`) and raises `ValidationError` (or `EmptySeriesError`) whose message names the argument: `'window' must be a positive integer, got 0`. Internal helpers assume well-formed data.
-- **Pure.** Return a **new** `list[float]` and never mutate the input (the `SMOOTHERS` tests in `tests/test_smoothing.py`, `test_does_not_mutate_input` in the stats and transforms tests). Any `collections.abc.Sequence` of numbers is accepted (`Series`).
-- **Honest numerics.** `math.fsum` for sums; an overflow becomes `inf`, not an exception, when the true result is not representable (see `summarize`); degenerate input (a constant series to standardise, `ddof` ≥ the count) raises `ValidationError` rather than returning `nan`.
-- **Documented.** Google-style docstring in the `python-style` layout: a one-line summary, the defining equation in Unicode (`eman-style-math`, no `$…$` in docstrings), `Algorithm:` for a function that implements a method, `Args:` (meaning and symbol, no type), `Returns:`, `Raises:` and an executable `Examples:` block.
+- A `Reconstruction`, `GradientRule` or `Limiter` is a frozen dataclass that subclasses its abstract base and holds its parameters as fields. It never sees the boundary conditions: `advect` replaces the transport on boundary faces.
+- A division that can meet 0 / 0 has its denominator replaced first (`xp.where` inside the division), so that a gradient stays finite.
 
-### 2. Transforms
+### 3. Geometry and dual rules
 
-- A transform satisfies `Transform`: `apply(series) -> list[float]`, returning a new list. No base class.
-- **Stateless** (`Clip`, `MovingAverage`): `@dataclass(frozen=True, slots=True)`; `fit` returns `self` unchanged; `fit_apply` is `apply`.
-- **Fitted** (`Standardize`, `MinMaxScale`): `@dataclass(slots=True)`; learned state in `init=False` trailing-underscore fields defaulting to `None`; `fit(series)` validates, sets them and returns `self` (so it chains); `apply` before `fit` raises `NotFittedError("<Name> is not fitted; call .fit(series) first")`, never a silent identity; `fit_apply` is `fit(series).apply(series)`.
-- Constructor arguments that can be checked without data are validated in `__post_init__` (`ValidationError`), as `MinMaxScale`, `Clip` and `MovingAverage` do; the rest are checked by `fit`.
-- `Pipeline` fits each step on the previous step's output, calls `fit` only when the step has a callable one, and rejects a step without a callable `apply`; `|` returns a new pipeline.
-
-### 3. The CLI
-
-- A subcommand is a subparser in `build_parser()` plus a `_run_<name>(args, out, stdin) -> int` handler registered in the `handlers` dict in `main`.
-- Write only to the injected `out` stream; read numbers through `_read_values`; validate options with an `argparse` `type=` (as `_non_negative_int` does), so a bad option is a usage error (exit 2).
-- Library errors propagate as `MeshaxError`, which `main` reports as `error: …` on `err` with exit status 1 (`EXIT_ERROR`); `OSError` likewise. Never call `sys.exit` or `print` in a handler.
+- A `DualRule` gives the centre weights of a triangle and the share of its area per corner. `orthogonal` says if the dual face is perpendicular to the edge; an operator that needs that calls `check_orthogonal`.
 
 ### 4. Exceptions
 
-- Every error derives from `MeshaxError` **and** the closest standard-library exception, so `except ValueError` keeps working. A new error goes into `exceptions.py`, is exported, and joins the parametrised lists in `tests/test_exceptions.py`.
+- Every error derives from `MeshaxError` and the closest standard-library exception, and joins the lists in `tests/test_exceptions.py`. The message names the argument.
 
 ### The public API
 
-- Export a public name from its module's `__all__` and from `src/meshax/__init__.py` (import and `__all__`); both stay sorted (ruff's `RUF022` and `test_all_is_sorted_and_unique` agree on the order).
-- A new module declares a sorted `__all__`, joins `SUBMODULES` in `tests/test_public_api.py`, and gets its own page in `docs/api/` (a `::: meshax.<module>` block), a `nav` entry in `mkdocs.yml` and a row in `docs/api/index.md`; a name on an existing module's page is picked up by its `:::` block.
-- Run `uv run poe capabilities` after any public API change.
-- Link prose to the API by the **top-level** name (``[`summarize`](xref:api#meshax.summarize)``), see "Documentation" in `.claude/rules/docs.md`.
+- Logic lives in `_src/`. A public name is exported from `src/meshax/__init__.py` (or `build.py`, `solvers.py`), in a sorted `__all__`, and gets a `:::` line on its page in `docs/api/` and its place in the table of `docs/api/index.md`.
+- A new public module joins `SUBMODULES` in `tests/test_public_api.py` and the `nav` of `mkdocs.yml`.
+- Run `uv run poe capabilities` after a public API change.
 
 ## House style: Python
 
-`python-style` is the house style. Its general rules hold in every package built from this template:
+`python-style` is the house style. Its general rules hold here:
 
 - Python 3.12+, `from __future__ import annotations` in every module, type hints on every public function, `X | None` over `Optional`, specific exceptions with `raise … from …`, pure functions with side effects isolated and explicit.
 - Every module opens with a docstring saying what it holds, in one or two sentences.
@@ -91,8 +71,6 @@ Everything composes because it keeps these contracts; the tests in "What enforce
 
 Its JAX/Equinox rules apply when the package uses JAX: logic under `pkg/_src/` with public modules that only re-export, jaxtyping with the shared dim vocabulary, einx instead of `axis=` / `.T` / `reshape` / `[:, None]`, lineax for solves, arrays in `eqx.Module`s with `__check_init__` and `eqx.error_if`, `key` keyword-only and last, no silent dtype casts, `get_config()` / `from_config()`, and the four tests per public forward function (closed-form oracle, hypothesis properties, gradient check, transform invariance).
 
-<!-- template-example: this paragraph only; it records where the stdlib example departs from python-style on purpose. -->
+One departure: structures are frozen dataclasses registered as pytrees, not `eqx.Module`s, because the base install has no JAX.
 
-The bundled example is pure standard library, so it keeps `dataclasses` (`slots=True`) where `python-style` uses `eqx.Module`, makes every error inherit the closest standard-library exception as well as the package base (an open question in `python-style`, settled here), and lets doctests print exact floats such as `2.5`.
-
-**CLIs and scripts** use `cyclopts` for arguments and `loguru` for output; never argparse, click, typer, progress `print`s or stdlib `logging`. For a repo script they are in the `dev` group already; for a package CLI they are runtime dependencies and need the usual discussion. Two exceptions remain: the example's `meshax` CLI uses `argparse` to keep the package dependency-free (`template-example`), and `scripts/capabilities.py` still uses `argparse` and `print`; move it over when you next change it (`scripts/build_docs.py` shows the pattern: a `cyclopts.App` with `@app.default`, and `loguru` for every message).
+**CLIs and scripts** use `cyclopts` for arguments and `loguru` for output; never argparse, click, typer, progress `print`s or stdlib `logging`. For a repo script they are in the `dev` group already; for a package CLI they are runtime dependencies and need the usual discussion. One exception remains: `scripts/capabilities.py` still uses `argparse` and `print`; move it over when you next change it (`scripts/build_docs.py` shows the pattern: a `cyclopts.App` with `@app.default`, and `loguru` for every message).

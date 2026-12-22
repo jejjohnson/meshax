@@ -76,8 +76,8 @@ In any MyST page, link to an API object with the `xref:` protocol and the
 name as exported from the top-level package:
 
 ```markdown
-[`summarize`](xref:api#meshax.summarize)
-[`Pipeline`](xref:api#meshax.Pipeline)
+[`advect`](xref:api#meshax.advect)
+[`TriMesh`](xref:api#meshax.TriMesh)
 ```
 
 A target that does not exist in the inventory fails `myst build --strict`, so
@@ -92,8 +92,8 @@ case-sensitive anchors:
 
 | Inventory entry | mystmd emits | Correct? |
 |---|---|---|
-| `meshax.Summary` -> `stats/#meshax.stats.Summary` | `#meshax.stats.Summary` | yes |
-| `meshax.stats.Summary` -> `stats/#$` | `#meshax.stats.summary` | **no** |
+| `meshax.TriMesh` -> `mesh/#meshax.TriMesh` | `#meshax.TriMesh` | yes |
+| `meshax._src.mesh.TriMesh` -> `mesh/#$` | `#meshax._src.mesh.trimesh` | **no** |
 
 The failure is silent: the link resolves, the page loads, and the browser
 simply cannot find the anchor.
@@ -103,8 +103,8 @@ the whole public API and mkdocstrings gives every one of those top-level names
 an *explicit* anchor. So the natural way to write a link is also the safe one:
 
 ```markdown
-[`Summary`](xref:api#meshax.Summary)          <!-- safe: explicit anchor -->
-[`Summary`](xref:api#meshax.stats.Summary)    <!-- risky: uses `$`       -->
+[`TriMesh`](xref:api#meshax.TriMesh)          <!-- safe: explicit anchor -->
+[`TriMesh`](xref:api#meshax._src.mesh.TriMesh)    <!-- risky: uses `$`       -->
 ```
 
 Prefer the top-level name. Two safety nets back that up in

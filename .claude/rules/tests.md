@@ -9,17 +9,17 @@ paths:
 
 Most rules here are tests, so CI tells you when one breaks. Read a test's docstring before changing what it checks.
 
-<!-- template-example: the test files and registries are the example's; list your own. -->
-
 | Test | Enforces |
 |---|---|
 | `tests/test_public_api.py` | `__all__` sorted, unique and importable; `SUBMODULES` is exactly the set of modules; every submodule declares a sorted `__all__`; the `py.typed` marker ships; `__version__` is dotted |
 | `tests/test_capabilities.py` | `docs/api/capabilities.md` is current; no name is bound to two different objects |
 | `--doctest-modules` on `src/meshax` (`addopts`) | Every docstring `Examples:` block runs and prints what it says |
-| `tests/test_smoothing.py` (`SMOOTHERS`) | Smoothers never mutate their input, return a new list, leave constants unchanged |
-| `tests/test_transforms.py` (`TestProtocols`, `TestPipeline`) | Every transform satisfies `Transform` (fitted ones `Fittable`); `NotFittedError` before `fit`; sequential fitting; no mutation |
-| `tests/test_exceptions.py` | The hierarchy: every error is a `MeshaxError` and its stdlib base |
-| `tests/test_cli.py` | Injected streams, exit codes 0 / 1 / 2, finite-only input, the `[project.scripts]` entry point |
+| `tests/test_mesh.py`, `test_mask.py`, `test_build.py` | The counts of Euler, the edge signs, the hash of a topology, coasts and tags |
+| `tests/test_geometry.py` | Closed forms on a triangle and the sphere, and the finite-element matrices of functax |
+| `tests/test_operators.py`, `test_schemes.py` | Exactness, conservation, order of convergence, NumPy against JAX, gradients |
+| `tests/test_solvers.py`, `test_handoff.py` | Every solver against a manufactured solution; the arrays that kernellib and functax take |
+| `tests/test_quasi_geostrophic.py` | The acceptance test: ten days of a model, and its adjoint |
+| `tests/test_exceptions.py` | The hierarchy, and that the base install works without JAX and SciPy |
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
 | `tests/test_plugin_skill.py` | The downstream plugin's worked example runs and its quoted numbers hold; every name the plugin skill and reviewer mention exists |
 | `[tool.coverage.report] fail_under = 90` | Coverage of `src/meshax` in every whole coverage run: CI (on the unit tier) and `uv run poe test-cov` |
@@ -61,9 +61,7 @@ A proof holds for every value of the arrays, where a test holds for the ones it 
 
 ## Tests that assert on random draws
 
-<!-- template-example: this paragraph only. The example draws no random numbers; its tests use fixed fixtures in tests/conftest.py. -->
-
-`meshax` draws no random numbers; its tests use the fixed series in `tests/conftest.py`.
+Random fields in the tests come from a seeded `numpy.random.default_rng`; the meshes are fixtures in `tests/conftest.py`.
 
 - **Incidental randomness** (any draw would do): seed it (`random.Random(0)`, `numpy.random.default_rng(0)`, a fixed key) so a failure reproduces.
 - **Sampling behaviour under test** (a Monte Carlo estimate, a statistical property): bound the statistic by its own sampling distribution (a number of standard errors, a test's p-value floor), not by a tolerance tuned on one draw, and say in a comment where the bound comes from.

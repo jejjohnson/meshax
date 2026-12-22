@@ -1,28 +1,20 @@
 # API Reference
 
-Everything listed in `meshax.__all__` is importable from the top level:
-
 ```python
-import meshax as mp
-
-mp.summarize(...)  # same object as meshax.stats.summarize
+import meshax as mx
 ```
 
-The submodules below are an implementation detail you are welcome to reach
-into, but never have to. The [capability index](capabilities.md) lists every
-public name on one page, with a one-line summary each.
+The operators, the mesh and the geometry are at the top level. `meshax.build` and `meshax.solvers` are modules of their own, because each needs an extra. The [capability index](capabilities.md) lists every public name on one page.
 
-## Modules
-
-| Module | Contents |
+| Page | Contents |
 |---|---|
-| [Statistics](stats.md) | `summarize`, `Summary`, `quantile`, `zscores`, `RunningStats` |
-| [Smoothing](smoothing.md) | `moving_average`, `exponential_moving_average`, `median_filter`, `Padding` |
-| [Transforms](transforms.md) | `Standardize`, `MinMaxScale`, `Clip`, `MovingAverage`, `Pipeline`, `chain` |
-| [Utilities](utils.md) | `as_floats`, `require_non_empty`, `require_positive`, `Window`, `timer` |
-| [Protocols](typing.md) | `Series`, `Transform`, `Fittable` |
-| [Exceptions](exceptions.md) | `MeshaxError`, `ValidationError`, `EmptySeriesError`, `NotFittedError` |
-| [CLI](cli.md) | `main`, `build_parser` |
+| [Mesh and coast](mesh.md) | `TriMesh`, `from_triangles`, `icosphere`, `cell_centroids`, `select_cells`, `clean`, `tag_edges`, `boundary_loops` |
+| [Geometry](geometry.md) | `plane_geometry`, `sphere_geometry`, `MeshGeometry`, `DualRule`, `MedianDual`, `VoronoiDual`, `quality`, `MeshQuality` |
+| [Operators](operators.md) | `divergence`, `gradient`, `cell_gradient`, `curl`, `laplacian`, `stiffness_apply`, `area_flux_from_streamfunction`, `dual_flux_from_streamfunction`, `courant_number`, `area_sum`, `area_mean` |
+| [Transport](schemes.md) | `advect`, `diffuse`, `reconstruct`, `Reconstruction`, `Centred`, `Upwind`, `Muscl`, `GradientRule`, `LeastSquares`, `GreenGauss`, `Limiter`, `BarthJespersen`, `Venkatakrishnan`, `Unlimited`, `EdgeCondition`, `Wall`, `Outflow`, `Dirichlet` |
+| [Building meshes](build.md) | `Graded`, `lattice`, `triangulate`, `smooth` |
+| [Solvers](solvers.md) | `EllipticOperator`, `helmholtz_operator`, `stiffness_operator`, `solve_helmholtz`, `solve_poisson`, `HostLU` |
+| [Exceptions](exceptions.md) | `MeshaxError` and its subclasses |
 
 ## Package overview
 

@@ -72,13 +72,13 @@ plugins:
 nav:
   - Overview: index.md
   - Capability index: capabilities.md
-  - Statistics: stats.md
-  - Smoothing: smoothing.md
-  - Transforms: transforms.md
-  - Utilities: utils.md
-  - Protocols: typing.md
+  - Mesh and coast: mesh.md
+  - Geometry: geometry.md
+  - Operators: operators.md
+  - Transport: schemes.md
+  - Building meshes: build.md
+  - Solvers: solvers.md
   - Exceptions: exceptions.md
-  - CLI: cli.md
 
 markdown_extensions:
   - admonition

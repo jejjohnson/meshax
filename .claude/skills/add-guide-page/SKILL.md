@@ -11,7 +11,7 @@ Read "Documentation" in `.claude/rules/docs.md` first; `docs/README.md` explains
 
 - A guide to one part of the package: `docs/guide/<topic>.md`, listed under `Guide` in the `toc` of `docs/myst.yml`.
 - A project-level page (contributing, changelog, agents): `docs/<name>.md`, in the matching toc section.
-- An executable walkthrough is a notebook instead (`add-notebook`); an API page under `docs/api/` is MkDocs, not MyST (`add-function`).
+- An executable walkthrough is a notebook instead (`add-notebook`); an API page under `docs/api/` is MkDocs, not MyST (`add-operator`).
 - The basename must be unique across `docs/`, `docs/guide/` and `docs/notebooks/`: the page is served at `/<basename>/` (`_` → `-`), and frontmatter `slug:` is ignored.
 
 ## 2. Write it in MyST
@@ -19,7 +19,7 @@ Read "Documentation" in `.claude/rules/docs.md` first; `docs/README.md` explains
 - Directives, not MkDocs-Material syntax: `:::{note}`, `:::{tip}`, `:::{dropdown} Title`, `::::{tab-set}` / `:::{tab-item}`, `::::{grid}` / `:::{grid-item-card}` (see `docs/index.md` and `docs/guide/*.md`).
 - Maths with `$…$` and `$$…$$` in the `eman-style-math` notation ("Maths notation" in `.claude/rules/maths.md`): the kind-named macros (`\vect{x}`, `\gmat{\Sigma}`) that `docs/myst.yml` loads, every symbol defined with its shape before its first use, each expression on one source line, no spacing macros (`\,`, `\quad`).
 - Prose in the maintainer's voice (`eman-prose-tech`, docs register), not hard-wrapped: one line per paragraph. Diagrams are Mermaid (a `{mermaid}` directive), never ASCII art.
-- Link the API with the `xref:` protocol and the **top-level** name: ``[`summarize`](xref:api#meshax.summarize)``. Links to other prose pages are relative paths to their source files (`[CLI](guide/cli.md)`).
+- Link the API with the `xref:` protocol and the **top-level** name: ``[`advect`](xref:api#meshax.advect)``. Links to other prose pages are relative paths to their source files (`[CLI](guide/cli.md)`).
 - Code blocks are illustrative (nothing executes them): run every snippet yourself and paste real output.
 
 ## 3. Wire it in
