@@ -1,127 +1,46 @@
-# mypackage
+# meshax
 
-> Descriptive statistics, smoothing filters, and composable transforms for
-> one-dimensional numeric series — with zero runtime dependencies.
+> Triangle meshes of the sea and conservative finite-volume operators on them, on NumPy or JAX.
 
-`mypackage` is the worked example that ships with this project template. It is
-small enough to read in one sitting and complete enough that every tool in the
-template has something real to chew on: `mkdocstrings` renders its docstrings,
-`ty` checks its annotations, `pytest` exercises its branches, and every
-`Examples:` block on this site is executed on each test run.
+A coastline does not follow a grid. meshax holds a triangle mesh that does, with every length, area and sign that a finite-volume model needs, and the operators that use them. It is the unstructured twin of [gridax](https://jejjohnson.github.io/gridax/).
 
-:::{tip} Using this as a template
-Replace `mypackage` with your own package and delete what you don't need.
-The point of keeping a real library here is that the docs build, the API
-reference, the notebooks, and the coverage gate all start out *working* —
-so when they break, it's because of something you changed.
-:::
+```{mermaid}
+graph LR
+    P["points<br/>build.lattice"] --> T["TriMesh<br/>build.triangulate"]
+    T --> C["the sea<br/>select_cells, clean, tag_edges"]
+    C --> G["MeshGeometry<br/>plane_geometry, sphere_geometry"]
+    G --> O["advect, diffuse,<br/>gradient, curl"]
+    G --> S["solvers<br/>solve_helmholtz"]
+    O --> M["your model"]
+    S --> M
+```
+
+```{figure} assets/readme/quickstart.png
+:alt: Left, a triangle mesh of a square sea with a round island, finer along both coasts. Right, a tracer patch after twenty days, drawn out by the current, over its starting place.
+
+The mesh of the [quickstart](guide/quickstart.md), and its tracer after twenty days.
+```
 
 ## Installation
 
-::::{tab-set}
-:::{tab-item} uv
-
 ```bash
-uv add mypackage
-```
-:::
-:::{tab-item} pip
-
-```bash
-pip install mypackage
-```
-:::
-:::{tab-item} From source
-
-```bash
-git clone https://github.com/jejjohnson/pypackage_template.git
-cd pypackage_template
-uv run poe install
-```
-:::
-::::
-
-## Quickstart
-
-```python
-import mypackage as mp
-
-series = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0]
-
-summary = mp.summarize(series)
-print(summary.mean, summary.std)  # 5.0 2.138...
-
-smoothed = mp.moving_average(series, window=3)
-pipeline = mp.chain(mp.Standardize(), mp.Clip(-2.0, 2.0))
-scaled = pipeline.fit_apply(series)
+uv add "meshax[jax,scipy] @ git+https://github.com/jejjohnson/meshax"
 ```
 
-Or from the shell:
+The base install runs on NumPy alone. The `scipy` extra adds `meshax.build` and the host factorisation, and the `jax` extra adds `meshax.solvers` and `icosphere`. The siblings are not on PyPI, so a project that uses meshax also copies the `[tool.uv.sources]` and `override-dependencies` tables of [`pyproject.toml`](https://github.com/jejjohnson/meshax/blob/main/pyproject.toml).
 
-```bash
-echo "2 4 4 4 5 5 7 9" | mypackage summarize - --json
-```
+## Four rules
 
-## The three layers
-
-::::{grid} 1 1 3 3
-
-:::{grid-item-card} Statistics
-:link: guide/statistics.md
-
-Batch summaries and a streaming accumulator.
-
-[`summarize`](xref:api#mypackage.summarize) ·
-[`quantile`](xref:api#mypackage.quantile) ·
-[`zscores`](xref:api#mypackage.zscores) ·
-[`RunningStats`](xref:api#mypackage.RunningStats)
-:::
-
-:::{grid-item-card} Smoothing
-:link: guide/smoothing.md
-
-Linear and non-linear filters with explicit boundary handling.
-
-[`moving_average`](xref:api#mypackage.moving_average) ·
-[`exponential_moving_average`](xref:api#mypackage.exponential_moving_average) ·
-[`median_filter`](xref:api#mypackage.median_filter)
-:::
-
-:::{grid-item-card} Transforms
-:link: guide/transforms.md
-
-A fit/apply lifecycle with structural typing.
-
-[`Standardize`](xref:api#mypackage.Standardize) ·
-[`MinMaxScale`](xref:api#mypackage.MinMaxScale) ·
-[`Clip`](xref:api#mypackage.Clip) ·
-[`Pipeline`](xref:api#mypackage.Pipeline)
-:::
-
-::::
-
-## Design rules
-
-The library follows four rules, and the test suite enforces all of them:
-
-1. **Pure where possible.** Every function returns a new list and never
-   mutates its input. Stateful objects confine their state to a `fit` step.
-2. **Validate once, at the boundary.** Public entry points coerce and check
-   their inputs through [`as_floats`](xref:api#mypackage.as_floats) and friends, so
-   internal helpers can assume well-formed data.
-3. **Fail with a typed exception.** Everything raised derives from
-   [`MypackageError`](xref:api#mypackage.MypackageError) *and* from the closest
-   standard-library exception, so `except ValueError` still works.
-4. **Structural, not nominal, typing.** [`Pipeline`](xref:api#mypackage.Pipeline)
-   accepts anything with an `apply` method — no base class, no registry.
+1. **What leaves a volume enters the next.** Every tendency is a sum of fluxes over faces, so the total of a field in a closed basin is constant to rounding.
+2. **A mesh is data.** Structures are frozen records of arrays, and JAX pytrees once JAX is imported. The topology is static, so changing the vertices does not recompile.
+3. **The caller chooses the backend and the precision.** NumPy in, NumPy out; JAX in, JAX out; float32 stays float32.
+4. **A coast has a name.** Boundary conditions are given per edge tag, and a tag that is not named is a wall.
 
 ## Where to go next
 
 | I want to… | Start here |
 |---|---|
-| See it all in 5 minutes | [Quickstart](guide/quickstart.md) |
-| Understand the filters | [Smoothing](guide/smoothing.md) |
-| Build my own transform | [Transforms](guide/transforms.md) |
-| Use it from the shell | [CLI](guide/cli.md) |
-| Read the full API | [API reference](xref:api#mypackage) |
-| Run an executable example | [Guided tour](notebooks/tour.ipynb) |
+| Carry a tracer round an island | [Quickstart](guide/quickstart.md) |
+| Step a quasi-geostrophic model, and differentiate it | [Quasi-geostrophic model](guide/quasi_geostrophic.md) |
+| Know why it is built this way | [Design](design.md) |
+| Find a function | [Capability index](https://jejjohnson.github.io/meshax/reference/capabilities/) |

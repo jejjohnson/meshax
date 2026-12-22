@@ -1,0 +1,11 @@
+{
+  "name": "meshax",
+  "description": "Triangle meshes and finite-volume operators on meshax (coasts, dual cells, transport, the cotangent Laplacian, Helmholtz solves) instead of hand-written edge tables and flux loops.",
+  "author": {
+    "name": "jejjohnson"
+  },
+  "homepage": "https://jejjohnson.github.io/meshax/agents/",
+  "repository": "https://github.com/jejjohnson/meshax",
+  "license": "MIT",
+  "keywords": ["mesh", "finite-volume", "unstructured-grid", "oceanography", "jax"]
+}

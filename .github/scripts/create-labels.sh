@@ -61,9 +61,9 @@ echo "Creating Dependabot / misc labels..."
 create "dependencies" "ededed" "Pull requests that update a dependency file"
 
 echo "Creating layer:* labels (edit to match your project's layer stack)..."
-create "layer:0-primitives" "fef2c0" "Layer 0 — pure primitives"
-create "layer:1-components" "fbca04" "Layer 1 — components / services"
-create "layer:2-models"     "d4c5f9" "Layer 2 — public API / wrappers"
+create "layer:0-primitives" "fef2c0" "Layer 0 — topology, arrays, errors"
+create "layer:1-components" "fbca04" "Layer 1 — mesh, geometry, operators"
+create "layer:2-models"     "d4c5f9" "Layer 2 — transport schemes, solvers"
 
 echo "Creating wave:* labels (edit to match your release plan)..."
 # Plain `wave:N` scheme — simple and matches the label format referenced in

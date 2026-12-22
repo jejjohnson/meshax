@@ -5,14 +5,14 @@ description: Run the repository's full pre-PR verification — ruff lint and for
 
 # Pre-PR check
 
-Run from the repo root and fix what fails before committing. Report results honestly: what ran, what passed, what was skipped and why.
+Run from the repo root once, before the pull request, and fix what fails. While you fix it, re-run only what failed; do not repeat a check that passed on the same files. Report results honestly: what ran, what passed, what was skipped and why.
 
 ## Always
 
 ```bash
 uv run --group lint ruff check .          # entire repo: tests/, scripts/, notebook cells
 uv run --group lint ruff format --check .
-uv run poe typecheck                            # ty on src/mypackage and scripts (what CI runs)
+uv run poe typecheck                            # ty on src/meshax and scripts (what CI runs)
 uv run poe test-cov                             # every test + doctests, with the 90 % coverage gate
 ```
 

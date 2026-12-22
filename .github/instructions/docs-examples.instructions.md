@@ -154,7 +154,7 @@ if IN_COLAB:
             "pip",
             "install",
             "-q",
-            "mypackage @ git+https://github.com/OWNER/REPO@main",
+            "meshax @ git+https://github.com/OWNER/REPO@main",
         ],
         check=True,
     )
@@ -194,7 +194,7 @@ if ipython is not None and importlib.util.find_spec("watermark") is not None:
     ipython.run_line_magic("load_ext", "watermark")
     ipython.run_line_magic(
         "watermark",
-        "-v -m -p numpy,matplotlib,mypackage",
+        "-v -m -p numpy,matplotlib,meshax",
     )
 else:
     print("watermark extension not installed; skipping reproducibility readout.")
@@ -254,7 +254,7 @@ Lines that *must* stay on their own (do not join):
 
 ## Math in Markdown Cells
 
-Maths follows the maintainer's `eman-style-math` standard ("Maths notation" in `AGENTS.md`): define every symbol, with its shape, before its first use, and write vectors and matrices with the kind-named macros, which `docs/myst.yml` loads for the prose half (notebooks included).
+Maths follows the maintainer's `eman-style-math` standard ("Maths notation" in `.claude/rules/maths.md`): define every symbol, with its shape, before its first use, and write vectors and matrices with the kind-named macros, which `docs/myst.yml` loads for the prose half (notebooks included).
 
 Inline: $\Vert \vect{x} - \vect{x}' \Vert^2$, written `$\Vert \vect{x} - \vect{x}' \Vert^2$`. Display:
 

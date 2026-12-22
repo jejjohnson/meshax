@@ -14,7 +14,7 @@ Usage::
 ``tests/test_capabilities.py`` runs the check, so a public API change that
 skips ``uv run poe capabilities`` fails the test suite.
 
-The script needs no editing when the template is adopted: the import package
+The import package
 is read from ``pyproject.toml`` and the public submodules are discovered. Two
 settings are yours to fill in:
 
@@ -64,7 +64,7 @@ PACKAGE = _package_name()
 
 # Libraries the package builds on, as {distribution: [public modules]}, with a
 # one-paragraph blurb each, e.g. {"numpy": ["numpy"]}.
-# template-example: empty because the example package is dependency-free.
+# Empty: the siblings have indexes of their own.
 UPSTREAM: dict[str, list[str]] = {}
 UPSTREAM_BLURB: dict[str, str] = {}
 

@@ -11,7 +11,7 @@ When performing code review, use `/CODE_REVIEW.md` as the source of truth for:
 - Output format and priority levels
 - Suggestion type emojis and review tone
 
-Read "Reuse before you write" and "The contracts" in `/AGENTS.md` first, and check every function, class or module the diff adds against `docs/api/capabilities.md`.
+Read "Reuse before you write" in `/AGENTS.md` and "The contracts" in `/.claude/rules/code.md` first, and check every function, class or module the diff adds against `docs/api/capabilities.md`.
 
 Key principles:
 - Sacrifice *cleverness* for *clarity*. Sacrifice *brevity* for *explicitness*.
@@ -37,19 +37,24 @@ The same in every repository of the stack; the plugin's reviewers hold the full 
 - Style: names, typing, module layout, errors and JAX idioms match the neighbouring code; nothing a linter already reports.
 - API and boundaries: a removed or renamed public name is marked breaking; imports point down the stack; every import is declared.
 
-<!-- template-example: one bullet under each heading below shows the form; replace them with this repository's own. -->
-
 ### Commands a reviewer may run
 
-- `uv run poe check` runs lint, format, types and the fast tests; a single file runs with `uv run pytest tests/test_<module>.py -o addopts=`.
+- `uv run poe check` runs lint, format, types and every test with the coverage gate; a single file runs with `uv run pytest tests/test_<module>.py -o addopts=`.
 
 ### Conventions no linter sees
 
-- Smoothers never mutate their input and return a new list (`SMOOTHERS` in `tests/test_smoothing.py`).
+- A flux is an area flux (m² s⁻¹), positive from c⁻ to c⁺ at cells and from tail to head at vertices.
+- An operator is a sum over `ControlVolumes`, never a separate loop for vertices and for cells.
+- The host side (`mask.py`, `build.py`, the geometry) is NumPy and may loop; the operators may not call `np.` on a field.
 
 ### Known traps
 
-- A fitted transform used before `fit` must raise `NotFittedError`, never return its input unchanged.
+- The Green-Gauss gradient on a sphere must subtract the cell mean of the edge values, or a constant field gets a radial gradient.
+- `jax.enable_x64()` as a context is not seen by the thread of a host callback: tests set the global flag.
+- The backend comes from every array that meets in a `where`, not from the field alone: a traced geometry or boundary value may meet a host field.
+- A solve inside `custom_linear_solve` must scale its own right-hand side, or a small cotangent passes an absolute tolerance unsolved.
+- einx raises on an axis of length 0 (a mesh with no interior edge).
+- An array that is padded (`vertex_edges`) needs its sign, which is 0 on a pad, in every sum.
 
 ### Do not flag
 

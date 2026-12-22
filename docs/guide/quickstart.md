@@ -1,125 +1,121 @@
 # Quickstart
 
-Everything in this page is a real, runnable snippet. If you prefer an
-executable version with plots, jump to the
-[guided tour notebook](../notebooks/tour.ipynb).
+We carry a warm patch of water round a square sea with an island in it. The steps are the ones of any model on a mesh: make the mesh, cut it to the sea, measure it, and step a tendency.
 
-## Install
+## A tracer round an island
 
-```bash
-uv add mypackage      # or: pip install mypackage
-```
+A tracer $x$ that a current $\vect{v}$ carries follows
 
-There are no runtime dependencies, so this pulls in nothing else.
+$$
+\frac{\mathrm{d} \bar{x}_i}{\mathrm{d} t} = -\frac{1}{w_i} \sum_{e \in \partial i} \sigma_{ie} F_e \hat{x}_e
+$$
 
-## Describe a series
-
-[`summarize`](xref:api#mypackage.summarize) returns a frozen
-[`Summary`](xref:api#mypackage.Summary) — immutable, hashable, comparable.
+where $\bar{x}_i$ is its average over control volume $i$ (here a triangle), $w_i$ the area of the volume, $F_e$ the area flux through face $e$ in m² s⁻¹, $\sigma_{ie} = \pm 1$ the side it leaves from, and $\hat{x}_e$ the value that the face carries.
 
 ```python
-import mypackage as mp
+import numpy as np
 
-series = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0]
-summary = mp.summarize(series)
+import meshax as mx
 
-summary.count      # 8
-summary.mean       # 5.0
-summary.median     # 4.5
-summary.std        # 2.1380899352993947
-summary.spread     # 7.0
+# Shapes: N_v = 1924 vertices, N_e edges, N_c triangles
+
+SIDE, RADIUS = 3.0e5, 4.0e4
+
+
+def distance_to_land(points):
+    # metres to the island or the outer coast, negative on land
+    island = np.linalg.norm(points - SIDE / 2.0, axis=1) - RADIUS
+    coast = np.minimum(points, SIDE - points).min(axis=1) - 1.0e4
+    return np.minimum(island, coast)
+
+
+# --- the mesh: 5 km near the coasts, 10 km offshore ---
+spacing = mx.build.Graded(5.0e3, 1.0e4, band=2.0e4, distance=distance_to_land)
+covering = mx.build.triangulate(mx.build.lattice((0.0, 0.0, SIDE, SIDE), spacing))
+sea = distance_to_land(mx.cell_centroids(covering)) > 0.0
+mesh = mx.clean(mx.select_cells(covering, sea, boundary_tag="coast"))
+geometry = mx.plane_geometry(mesh)
+
+# --- the current, along both coasts ---
+# ψ_v = Ψ (1 − exp(−d_v / L)), and zero on the coasts
+offshore = distance_to_land(mesh.vertices)
+streamfunction = 1.5e4 * (1.0 - np.exp(-offshore / 3.0e4)) * mesh.interior
+# F_e = ψ_a − ψ_b, the area flux through each edge in m² s⁻¹
+flux = mx.area_flux_from_streamfunction(streamfunction, geometry)
+
+# --- twenty days of transport ---
+# a warm patch west of the island
+to_patch = np.linalg.norm(geometry.cell_centre - [6.0e4, 1.5e5], axis=1)
+start = np.exp(-0.5 * (to_patch / 1.5e4) ** 2)
+time_step = 1800.0
+tracer = start
+for _ in range(960):
+    # ∂x/∂t = −∇·(v x), with the two-stage scheme of Heun
+    first = mx.advect(tracer, flux, geometry, at="cell", scheme=mx.Muscl())
+    ahead = tracer + time_step * first
+    second = mx.advect(ahead, flux, geometry, at="cell", scheme=mx.Muscl())
+    tracer = tracer + 0.5 * time_step * (first + second)
+
+# ∑_c A_c (x_c(20 days) − x_c(0)) / ∑_c A_c x_c(0)
+gained = mx.area_sum(tracer - start, geometry, at="cell")
+drift = gained / mx.area_sum(start, geometry, at="cell")
+print(len(mx.boundary_loops(mesh)), abs(drift) < 1e-14, tracer.min() > -1e-15)
 ```
 
-The variance uses the unbiased estimator by default. Pass `ddof=0` for the
-population variance:
+It prints `2 True True`: two coastlines (the outer coast and the island), a total that is constant to rounding, and no triangle below zero.
+
+1. **The mesh.** [`Graded`](xref:api#meshax.build.Graded) asks for 5 km within 20 km of a coast and 10 km elsewhere, and [`lattice`](xref:api#meshax.build.lattice) lays nested lattices that follow it. [`triangulate`](xref:api#meshax.build.triangulate) covers the whole square.
+2. **The sea.** [`select_cells`](xref:api#meshax.select_cells) keeps the triangles whose centre is in the water, and [`clean`](xref:api#meshax.clean) drops puddles and corners where two basins touch at a point. Land is not stored.
+3. **The geometry.** [`plane_geometry`](xref:api#meshax.plane_geometry) measures every length, area and weight once.
+4. **The current.** The flux through an edge is the difference of the streamfunction along it, so the current is non-divergent to rounding and does not cross a coast where $\psi$ is constant.
+5. **The step.** [`advect`](xref:api#meshax.advect) returns a tendency. The time step is yours: here Heun's, or any of [integrix](https://github.com/jejjohnson/integrix)'s.
+
+[`courant_number`](xref:api#meshax.courant_number) says if the step is short enough. Here its largest value is 0.55.
+
+## Vertices or triangles
+
+Every operator takes `at="vertex"` or `at="cell"`. Use vertices when the model solves an elliptic equation, because the cotangent Laplacian lives there, and triangles when a tracer must stay in bounds. At vertices the limited scheme can undershoot by a percent or two on a coast: a coastal vertex sits on the rim of its own dual cell and has neighbours on one side only.
+
+The flux has to match the place: [`area_flux_from_streamfunction`](xref:api#meshax.area_flux_from_streamfunction) goes through the edges (triangles), [`dual_flux_from_streamfunction`](xref:api#meshax.dual_flux_from_streamfunction) through the dual faces (vertices).
+
+## Which scheme
+
+| Scheme | Order | Reach for it when |
+|---|---|---|
+| [`Centred`](xref:api#meshax.Centred) | 2 | the field is smooth, or a separate diffusion removes the noise |
+| [`Upwind`](xref:api#meshax.Upwind) | 1 | you want the most robust answer and accept a smeared one |
+| [`Muscl`](xref:api#meshax.Muscl) | 2 where smooth | a tracer has fronts |
+
+`Muscl` takes a gradient rule ([`LeastSquares`](xref:api#meshax.LeastSquares) by default) and a limiter. [`BarthJespersen`](xref:api#meshax.BarthJespersen) is strict; [`Venkatakrishnan`](xref:api#meshax.Venkatakrishnan) is smooth, which suits a gradient taken through the model.
+
+## An open boundary
+
+Name the open edges, then say what comes in. The block continues the one above, and lets water with tracer 1 in from the west and out to the east.
 
 ```python
-mp.summarize(series, ddof=0).variance   # 4.0
-```
-
-:::{note} Why `fsum`?
-Summation uses `math.fsum`, and the variance is computed from deviations
-rather than from $\sum x^2 - (\sum x)^2 / N$. The naive formula loses
-every significant digit when the mean is large — a series centred on
-$10^9$ returns a *negative* variance. See
-[Statistics](statistics.md#numerical-stability).
-:::
-
-## Stream it instead
-
-When the data doesn't fit in memory, [`RunningStats`](xref:api#mypackage.RunningStats)
-consumes it one value at a time in constant space:
-
-```python
-stats = mp.RunningStats()
-for value in series:
-    stats.update(value)
-
-stats.mean == mp.summarize(series).mean   # True
-```
-
-## Smooth it
-
-```python
-mp.moving_average(series, window=3)              # linear, symmetric
-mp.exponential_moving_average(series, alpha=0.3) # linear, causal
-mp.median_filter(series, window=3)               # non-linear, spike-proof
-```
-
-The filters differ in how they treat an isolated outlier:
-
-```python
-spike = [1.0, 1.0, 99.0, 1.0, 1.0]
-
-mp.moving_average(spike, 3)   # [1.0, 33.67, 33.67, 33.67, 1.0] — smeared
-mp.median_filter(spike, 3)    # [1.0,   1.0,   1.0,   1.0, 1.0] — removed
-```
-
-## Compose transforms
-
-[`Pipeline`](xref:api#mypackage.Pipeline) fits each step on the output of the previous
-one, then applies them in order:
-
-```python
-pipeline = mp.chain(
-    mp.Clip(upper=50.0),      # drop implausible spikes first
-    mp.Standardize(),         # then centre and scale
-    mp.MovingAverage(3),      # finally smooth
+# --- name the western and the eastern edge ---
+mesh = mx.tag_edges(mesh, lambda middle: middle[:, 0] < 2.0e4, tag="west")
+mesh = mx.tag_edges(mesh, lambda middle: middle[:, 0] > 2.8e5, tag="east")
+geometry = mx.plane_geometry(mesh)
+# a uniform eastward current of 0.1 m s⁻¹: ψ = −U y
+through = mx.area_flux_from_streamfunction(-0.1 * mesh.vertices[:, 1], geometry)
+inflow = {"west": mx.Dirichlet(1.0), "east": mx.Outflow()}
+tendency = mx.advect(
+    np.zeros(mesh.n_cells),
+    through,
+    geometry,
+    at="cell",
+    scheme=mx.Upwind(),
+    boundary=inflow,
 )
-
-clean = pipeline.fit_apply(series)
+# what comes in per second, U times the length of the western edge
+print(round(float(mx.area_sum(tendency, geometry, at="cell")), -2))
 ```
 
-Pipelines compose with `|`, and the result is a new pipeline — neither operand
-is mutated:
+It prints `28100.0`, in m² s⁻¹: 0.1 m s⁻¹ over the 281 km of the western edge.
 
-```python
-extended = pipeline | mp.Clip(-3.0, 3.0)
-len(pipeline), len(extended)   # (3, 4)
-```
+A tag that is not named is a [`Wall`](xref:api#meshax.Wall), and the flux through it is ignored. At vertices an open boundary needs one argument more, `boundary_flux`, because the dual faces do not touch the coast.
 
-## Handle failures
+## On JAX
 
-Every error derives from [`MypackageError`](xref:api#mypackage.MypackageError):
-
-```python
-try:
-    mp.summarize([])
-except mp.EmptySeriesError as err:
-    print(err)      # 'series' must contain at least one value, got 0
-```
-
-…and from the closest standard-library exception, so existing `except` clauses
-keep working:
-
-```python
-isinstance(mp.EmptySeriesError(), ValueError)   # True
-isinstance(mp.NotFittedError(), RuntimeError)   # True
-```
-
-## Next steps
-
-- [Statistics](statistics.md) — the estimators and their numerics
-- [Smoothing](smoothing.md) — filter maths and boundary handling
-- [Transforms](transforms.md) — writing your own transform
-- [CLI](cli.md) — the `mypackage` console script
+Pass JAX arrays and the same functions trace. A `MeshGeometry` is a pytree with a static topology, so it goes through `jax.jit` as an argument.
