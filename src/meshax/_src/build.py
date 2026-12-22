@@ -91,8 +91,8 @@ def lattice(
         1. Find the finest level that is needed: h_finest = h_max / 2^L ≤ min h(s).
         2. Lay an equilateral lattice of spacing h_finest over the box.
         3. Give each point the coarsest level whose lattice contains it.
-        4. Keep a point if that level's spacing is at least h(s): a point of a
-           finer lattice is needed only where the spacing asks for it.
+        4. Round h(s) down to the spacing of a lattice, and keep a point if its
+           own level is that one or a coarser one.
 
     Args:
         bounds: (x_min, y_min, x_max, y_max) of the box.
@@ -153,9 +153,10 @@ def lattice(
         on_row = row[inside] % 2**power == 0
         on_column = index[inside] % 2**power == 0
         level[on_row & on_column] = power
-    level_spacing = fine * 2.0**level
+    # the coarsest lattice that is at least as fine as h(s): 2^m h_finest ≤ h(s)
     wanted = _spacing_at(spacing, points)
-    return points[level_spacing >= wanted * (1.0 - 1e-9)]
+    wanted_level = np.floor(np.log2(wanted / fine) + 1e-9)
+    return points[level >= wanted_level]
 
 
 def _spacing_range(

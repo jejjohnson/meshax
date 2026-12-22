@@ -70,6 +70,17 @@ class TestLattice:
             build.Graded(8.0, 4.0, band=1.0, distance=lambda s: s[:, 0])
 
 
+def test_a_spacing_between_two_lattices_takes_the_finer_one() -> None:
+    box = (0.0, 0.0, 16.0, 16.0)
+
+    def spacing(points: np.ndarray) -> np.ndarray:
+        return np.where(points[:, 0] < 8.0, 1.5, 2.0)
+
+    found, finer = build.lattice(box, spacing), build.lattice(box, 1.0)
+    west = finer[finer[:, 0] < 8.0]
+    assert rows(found[found[:, 0] < 8.0]) == rows(west)
+
+
 class TestTriangulate:
     def test_far_from_the_origin(self) -> None:
         points = build.lattice(BOX, 4.0)

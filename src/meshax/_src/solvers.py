@@ -171,15 +171,21 @@ def helmholtz_operator(
     # −G_fd ψ_d, with ψ_d = 0 at the free vertices
     lift = -stiffness_apply(boundary_value, geometry)
     known_zero = known_shift is not None and not np.any(known_shift)
-    # a basin with no given value has a constant in its null space
+    # a basin with no given value and no shift has a constant in its null space
     basin = connected_components(mesh.n_vertices, mesh.edge_vertices)
-    all_pinned = np.unique(basin[given]).size == np.unique(basin).size
+    settled = given.copy()
+    if known_shift is None:
+        # traced, so taken as positive
+        settled[:] = True
+    else:
+        settled |= np.broadcast_to(known_shift > 0.0, settled.shape)
+    every_basin = np.unique(basin[settled]).size == np.unique(basin).size
     return EllipticOperator(
         matrix=matrix,
         free=jnp.asarray(free),
         boundary_value=boundary_value,
         lift=lift[free],
-        is_definite=all_pinned or not known_zero,
+        is_definite=every_basin,
         has_shift=not known_zero,
     )
 
@@ -368,8 +374,8 @@ def solve_helmholtz(
 
     Raises:
         MeshError: If ``integrated_source`` has not one value per vertex.
-        SolverError: If the problem has no unique solution: k² = 0 and a basin
-            has no given value.
+        SolverError: If the problem has no unique solution: a basin has k² = 0
+            and no given value.
 
     Examples:
         From a streamfunction to its potential vorticity and back:

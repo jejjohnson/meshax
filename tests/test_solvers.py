@@ -279,7 +279,7 @@ def test_a_kernel_goes_round_an_island() -> None:
     assert kernel[behind] < 0.2 * kernel[in_the_open]
 
 
-def test_every_basin_needs_a_given_value() -> None:
+def test_every_basin_needs_a_given_value_or_a_shift() -> None:
     corners = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
     two = np.concatenate([corners, corners + 5.0])
     mesh = mx.from_triangles(two, np.array([[0, 1, 2], [3, 4, 5]]))
@@ -289,3 +289,16 @@ def test_every_basin_needs_a_given_value() -> None:
     )
     with pytest.raises(mx.SolverError, match="up to a constant"):
         solvers.solve_poisson(operator, np.zeros(6))
+    # a shift in one of the two is not enough either
+    geometry = mx.plane_geometry(mesh)
+    shift = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
+    with pytest.raises(mx.SolverError, match="up to a constant"):
+        solvers.solve_helmholtz(
+            solvers.helmholtz_operator(geometry, shift=shift), np.zeros(6)
+        )
+    # but a value in the first and a shift in the second are
+    operator = solvers.helmholtz_operator(
+        geometry, shift=1.0 - shift, boundary={"open": mx.Dirichlet(2.0)}
+    )
+    found = solvers.solve_helmholtz(operator, np.zeros(6))
+    np.testing.assert_allclose(found, [2.0, 2.0, 2.0, 0.0, 0.0, 0.0], atol=1e-10)
