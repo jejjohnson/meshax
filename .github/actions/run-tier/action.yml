@@ -1,5 +1,5 @@
 name: Run a test tier
-description: One job of ci.yml. Synced from meshax; change it there.
+description: One job of ci.yml. Synced from pypackage_template; change it there.
 
 inputs:
   tier:
