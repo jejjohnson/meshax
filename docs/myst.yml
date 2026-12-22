@@ -24,7 +24,7 @@ project:
   references:
     api: http://127.0.0.1:8910/
   # Maths macros from the eman-style-math standard ("Maths notation" in
-  # AGENTS.md). Regenerate with its scripts/emit_macros.py myst.
+  # .claude/rules/maths.md). Regenerate with its scripts/emit_macros.py myst.
   math:
     '\vect': '\mathbf{#1}'
     '\mat': '\mathbf{#1}'

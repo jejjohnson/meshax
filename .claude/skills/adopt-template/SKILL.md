@@ -76,11 +76,12 @@ The coverage gate (`fail_under = 90`) fails an empty package: write tests with t
 
 `git grep -n "template-example"` lists every passage written for the example. Rewrite each from your code, check every name, path and command it cites, then delete the marker:
 
-- `AGENTS.md`: what the repo is (module map), boundaries, what it is built on, the reuse table, the contracts, what enforces them, the random-draws note;
+- `AGENTS.md`: what the repo is (module map), boundaries, the plugin paragraph under "Recipes", the example bullets under "Review guidelines" (then `uv run poe review-guidelines`, which refreshes Copilot's copy);
+- `.claude/rules/code.md`: what it is built on, the reuse table, the contracts, the stdlib paragraph under "House style: Python"; `.claude/rules/tests.md`: what enforces them, the random-draws note. If your code moves out of `src/`, change the `paths:` at the top of each rule file and the "Rules by path" table in `AGENTS.md` with it: a rule whose paths match nothing never loads;
 - `.github/copilot-instructions.md`, `CODE_REVIEW.md` (section 2 and "Package-Specific Checks" — run every code example you put there), `.github/instructions/python-coding.instructions.md`;
 - `scripts/capabilities.py`: list the libraries you build on in `UPSTREAM` (with a blurb) and any deliberate name clash in `ALLOWED_SHARED_NAMES`.
 
-The unmarked rules (git and PR rules, the review-thread commands, test tiers, the pre-commit checklist, the docs toolchain, the house style) stay as they are. If the new package uses JAX, the JAX rules of `python-style` now apply in full ("House style" in `AGENTS.md`); rewrite the paragraph there that records the stdlib example's departures from it.
+The unmarked rules (git and PR rules, the review-thread commands, test tiers, the checks before a pull request, the docs toolchain, the house style) stay as they are. If the new package uses JAX, the JAX rules of `python-style` now apply in full ("House style: Python" in `.claude/rules/code.md`); rewrite the paragraph there that records the stdlib example's departures from it.
 
 ## 6. Rewrite the skills and reviewers
 
@@ -88,7 +89,7 @@ The unmarked rules (git and PR rules, the review-thread commands, test tiers, th
 - `.claude/skills/<pkg>-review`: rewrite step 4 from your contracts.
 - `.claude/agents/correctness-reviewer.md`: replace it with a reviewer for your domain (numerics, I/O, concurrency, security, …); `.claude/agents/reuse-reviewer.md`: replace its list of usual re-implementations.
 - `.claude/skills/squash-commit`: your scopes.
-- Update the skill lists in `CLAUDE.md`, the "Recipes" table in `AGENTS.md` and `.github/copilot-instructions.md`.
+- Update the reviewers in `CLAUDE.md` and the recipe list in `.github/copilot-instructions.md`; the skills themselves are found by their `description`, so no other file lists them.
 - The downstream plugin (`plugins/<pkg>/`, `.claude-plugin/marketplace.json`): rename its skill to `<verb>-with-<pkg>` and rewrite it for your package — where to find the capability index, what lives where, the rules, a worked example that runs, a "don't write it" table; rewrite its reuse reviewer; point `tests/test_plugin_skill.py` at them and rewrite its claims from the new prose. Rewrite `docs/llms.txt` and `docs/agents.md` and check every URL in them against the built site (`uv run poe docs`, then look in `public/`). A package nobody else builds on can delete the plugin, `llms.txt` (and its entry in `ROOT_FILES`), `docs/agents.md` and the test instead.
 
 ## 7. Labels, releases, URLs
@@ -104,4 +105,4 @@ The unmarked rules (git and PR rules, the review-thread commands, test tiers, th
 - The `pre-pr-check` skill, including `uv run poe docs`.
 - `git grep -n -e mypackage -e Mypackage -e pypackage_template` finds nothing you did not mean to keep.
 - Remove the description of the marker convention, which no longer applies: the note at the top of `AGENTS.md`, the "Template markers" bullet in `CLAUDE.md`, the sentence in `.github/copilot-instructions.md` and the paragraph in `README.md`. `git grep -n "template-example"` then finds only this skill.
-- Delete this skill (`.claude/skills/adopt-template/`), its row in the "Recipes" table of `AGENTS.md` and its mention in `CLAUDE.md`: the project is adopted.
+- Delete this skill (`.claude/skills/adopt-template/`), its mentions in "Recipes" in `AGENTS.md`, in `CLAUDE.md` and in `.github/copilot-instructions.md`: the project is adopted.

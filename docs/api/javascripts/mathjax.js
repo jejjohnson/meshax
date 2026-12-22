@@ -16,7 +16,7 @@ window.MathJax = {
     processEscapes: true,
     processEnvironments: true,
     // Maths macros from the eman-style-math standard ("Maths notation" in
-    // AGENTS.md); keep in sync with the `math:` block in docs/myst.yml.
+    // .claude/rules/maths.md); keep in sync with the `math:` block in docs/myst.yml.
     macros: {
       vect: ["\\mathbf{#1}", 1],
       mat: ["\\mathbf{#1}", 1],

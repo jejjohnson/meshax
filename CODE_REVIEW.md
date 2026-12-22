@@ -1,6 +1,6 @@
 # Code Review Agent Instructions
 
-Standing instructions for **all** agents performing code reviews on this repository. Read "Reuse before you write", "The contracts" and "What enforces them" in [`AGENTS.md`](AGENTS.md) first; this file is the checklist and the report format. Most defects worth finding are a contract broken in a way the tests cannot see (an input mutated on one path, a validator skipped, an unfitted transform that quietly does nothing, a docstring that promises what the code does not do) or a re-implementation of something the package already has, not style.
+Standing instructions for **all** agents performing code reviews on this repository. Read "Reuse before you write" in [`AGENTS.md`](AGENTS.md), "The contracts" in [`.claude/rules/code.md`](.claude/rules/code.md) and "What enforces them" in [`.claude/rules/tests.md`](.claude/rules/tests.md) first; this file is the checklist and the report format. Most defects worth finding are a contract broken in a way the tests cannot see (an input mutated on one path, a validator skipped, an unfitted transform that quietly does nothing, a docstring that promises what the code does not do) or a re-implementation of something the package already has, not style.
 
 <!-- template-example: this file's sections 2 and "Package-Specific Checks" describe the example package. -->
 
@@ -12,13 +12,13 @@ Use the following command to get the diff for review:
 
 ```bash
 BASE_BRANCH="$(git rev-parse --verify main >/dev/null 2>&1 && echo main || echo master)"
-git --no-pager diff --no-prefix --unified=100000 --minimal $(git merge-base --fork-point "$BASE_BRANCH")...HEAD
+git --no-pager diff --no-prefix --minimal $(git merge-base --fork-point "$BASE_BRANCH")...HEAD
 ```
 
 If that fails (e.g. detached HEAD, shallow clone), fall back to:
 
 ```bash
-git --no-pager diff --no-prefix --unified=100000 --minimal "$BASE_BRANCH"...HEAD
+git --no-pager diff --no-prefix --minimal "$BASE_BRANCH"...HEAD
 ```
 
 ### Reading the diff
@@ -38,7 +38,7 @@ Skip anything ruff, ty or the tests already enforce (formatting, import order, `
 
 ### 1. Reuse and boundaries
 
-- Every function, class or module the diff **adds** has been checked against [`docs/api/capabilities.md`](docs/api/capabilities.md) and the private helpers in "Reuse before you write" in `AGENTS.md`. A re-implemented validator, statistic, filter, padding rule, buffer or transform is a **High** finding, with the existing name to use.
+- Every function, class or module the diff **adds** has been checked against [`docs/api/capabilities.md`](docs/api/capabilities.md) and the private helpers in "Reuse before you write" in `.claude/rules/code.md`. A re-implemented validator, statistic, filter, padding rule, buffer or transform is a **High** finding, with the existing name to use.
 - No new runtime dependency without discussion; an optional one sits behind an extra and an in-function import that names the extra. `uv.lock` is updated with any dependency change.
 - Imports keep pointing one way (the module table in `AGENTS.md`); the library never imports the CLI.
 - A rename or removal of a public name keeps the old name working with a `DeprecationWarning` for at least one release.

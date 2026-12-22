@@ -7,11 +7,11 @@ description: Add a public function, class or module to the package — validatio
 
 # Add a public function, class or module
 
-Read "1. Public functions" and "The public API" under "The contracts" in `AGENTS.md` first; this is the step-by-step. A transform has its own recipe (`add-transform`), a CLI subcommand too (`add-cli-command`).
+Read "1. Public functions" and "The public API" under "The contracts" in `.claude/rules/code.md` first; this is the step-by-step. A transform has its own recipe (`add-transform`), a CLI subcommand too (`add-cli-command`).
 
 ## 1. Make sure it does not exist yet
 
-- Search `docs/api/capabilities.md` for the operation and its synonyms (a "rolling mean" is `moving_average`, "standard score" is `zscores`, a "percentile" is `quantile`), and the private helpers in "Reuse before you write" in `AGENTS.md` (`smoothing._pad`, `stats._mean`, …).
+- Search `docs/api/capabilities.md` for the operation and its synonyms (a "rolling mean" is `moving_average`, "standard score" is `zscores`, a "percentile" is `quantile`), and the private helpers in "Reuse before you write" in `.claude/rules/code.md` (`smoothing._pad`, `stats._mean`, …).
 - A combination of existing names (a pipeline, a `summarize` field) needs no new function.
 
 ## 2. Pick its home
@@ -32,7 +32,7 @@ Imports only point down the module table in `AGENTS.md`: a library module never 
 - Return a new `list[float]` (or a frozen dataclass such as `Summary`); never mutate the input; sums through `math.fsum`; degenerate input raises instead of returning `nan`.
 - Comments above the line, never beside it, with the Unicode equation above each mathematical line; descriptive names, the symbol only in the comment; one operation per line.
 - Type hints on every parameter and the return; `Series` for series inputs; keyword-only options after `*` where the existing functions use them.
-- Google-style docstring in the `python-style` layout ("House style" in `AGENTS.md`): one-line summary (it becomes the capability-index entry), the defining equation in Unicode (`x̄ = (1/N) ∑ᵢ xᵢ`, `eman-style-math` notation, never `$…$`), `Algorithm:` with numbered steps if it implements a method, `Args:` with each name's meaning and symbol, `Returns:`, `Raises:` and an `Examples:` block of two or three `>>>` cases (typical, edge, composition). It runs under `--doctest-modules`: print rounded values (`[round(v, 4) for v in …]`), and paste what the code really prints.
+- Google-style docstring in the `python-style` layout ("House style" in `.claude/rules/code.md`): one-line summary (it becomes the capability-index entry), the defining equation in Unicode (`x̄ = (1/N) ∑ᵢ xᵢ`, `eman-style-math` notation, never `$…$`), `Algorithm:` with numbered steps if it implements a method, `Args:` with each name's meaning and symbol, `Returns:`, `Raises:` and an `Examples:` block of two or three `>>>` cases (typical, edge, composition). It runs under `--doctest-modules`: print rounded values (`[round(v, 4) for v in …]`), and paste what the code really prints.
 
 ## 4. Export and document
 

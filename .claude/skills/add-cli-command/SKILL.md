@@ -7,7 +7,7 @@ description: Add a subcommand or an option to the package's argparse console scr
 
 # Add a CLI subcommand
 
-Read "3. The CLI" under "The contracts" in `AGENTS.md` first; this is the step-by-step. The CLI is a thin shell: if the computation does not exist in the library yet, add it there first (`add-function`) and call it from here.
+Read "3. The CLI" under "The contracts" in `.claude/rules/code.md` first; this is the step-by-step. The CLI is a thin shell: if the computation does not exist in the library yet, add it there first (`add-function`) and call it from here.
 
 ## 1. Parser (`src/mypackage/cli.py`, `build_parser`)
 

@@ -80,7 +80,7 @@ line-length = 88
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 ignore = ["E402", "E721", "E731", "E741"]
 # Docstrings and comments carry Unicode maths (eman-style-math, "Maths
-# notation" in AGENTS.md), so the maths glyphs that look like ASCII are allowed.
+# notation" in .claude/rules/maths.md), so the maths glyphs that look like ASCII are allowed.
 allowed-confusables = ["−", "×", "∗", "∣", "α", "γ", "ι", "ν", "ο", "ρ", "σ", "υ"]
 
 [tool.ruff.lint.isort]
@@ -104,13 +104,14 @@ python-version = "3.12"
 # ``Examples:`` blocks in every Google-style docstring. They are executable
 # documentation: if an example in the docs goes stale, CI fails.
 testpaths = ["tests", "src/mypackage"]
-# Test tiers (see "Test tiers" in AGENTS.md): the same names in every repository.
+# Test tiers (see "Test tiers" in .claude/rules/tests.md): the same names in every repository.
 strict_markers = true
 markers = [
     "docs: reads a README, a docs page, a notebook or a skill card",
     "slow: correct but over the 5 s unit budget; runs after the merge",
     "integration: an end-to-end workflow, or several stack libraries together; runs after the merge",
     "validation: compares with a reference outside the repository; runs weekly",
+    "proof: a Lean proof in tests/proofs; needs Lean; runs weekly",
 ]
 addopts = """\
     --doctest-modules \
@@ -224,7 +225,7 @@ help = "Run the slow and integration tests (CI runs them after the merge)"
 cmd = "uv run --script .github/scripts/ci.py run extended"
 
 [tool.poe.tasks.test-all]
-help = "Run every tier, validation included"
+help = "Run every tier but the proofs, validation included"
 cmd = "uv run --script .github/scripts/ci.py run all"
 
 [tool.poe.tasks.test-cov]

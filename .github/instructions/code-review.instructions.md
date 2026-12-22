@@ -11,7 +11,7 @@ When performing code review, use `/CODE_REVIEW.md` as the source of truth for:
 - Output format and priority levels
 - Suggestion type emojis and review tone
 
-Read "Reuse before you write" and "The contracts" in `/AGENTS.md` first, and check every function, class or module the diff adds against `docs/api/capabilities.md`.
+Read "Reuse before you write" in `/AGENTS.md` and "The contracts" in `/.claude/rules/code.md` first, and check every function, class or module the diff adds against `docs/api/capabilities.md`.
 
 Key principles:
 - Sacrifice *cleverness* for *clarity*. Sacrifice *brevity* for *explicitness*.
@@ -41,7 +41,7 @@ The same in every repository of the stack; the plugin's reviewers hold the full 
 
 ### Commands a reviewer may run
 
-- `uv run poe check` runs lint, format, types and the fast tests; a single file runs with `uv run pytest tests/test_<module>.py -o addopts=`.
+- `uv run poe check` runs lint, format, types and every test with the coverage gate; a single file runs with `uv run pytest tests/test_<module>.py -o addopts=`.
 
 ### Conventions no linter sees
 

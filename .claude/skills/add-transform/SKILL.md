@@ -7,7 +7,7 @@ description: Add a transform to the package — a dataclass that satisfies the r
 
 # Add a transform
 
-Read "2. Transforms" under "The contracts" in `AGENTS.md` first; this is the step-by-step.
+Read "2. Transforms" under "The contracts" in `.claude/rules/code.md` first; this is the step-by-step.
 
 ## 1. Make sure it does not exist yet
 

@@ -4,7 +4,7 @@ applyTo: "src/**/*.py,tests/**/*.py,scripts/**/*.py"
 
 # Python Coding Standards
 
-The house style is the maintainer's `python-style` skill; `AGENTS.md` ("House style") carries its essentials and the template's documented departures from it. This file is the short form for Copilot.
+The house style is the maintainer's `python-style` skill; `.claude/rules/code.md` ("House style: Python") carries its essentials and the template's documented departures from it. This file is the short form for Copilot.
 
 ## Modern Python (3.12+)
 
