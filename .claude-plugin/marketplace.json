@@ -1,14 +1,14 @@
 {
-  "name": "mypackage",
+  "name": "meshax",
   "owner": {
     "name": "jejjohnson"
   },
-  "description": "Claude Code plugins for working with mypackage, the example package of pypackage_template.",
+  "description": "Claude Code plugins for working with meshax, the example package of meshax.",
   "plugins": [
     {
-      "name": "mypackage",
-      "source": "./plugins/mypackage",
-      "description": "Analyse numeric series on mypackage (statistics, smoothing filters, fit / apply transforms and pipelines) instead of re-implementing them: a series-analysis skill and a reuse reviewer."
+      "name": "meshax",
+      "source": "./plugins/meshax",
+      "description": "Analyse numeric series on meshax (statistics, smoothing filters, fit / apply transforms and pipelines) instead of re-implementing them: a series-analysis skill and a reuse reviewer."
     }
   ]
 }

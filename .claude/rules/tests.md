@@ -15,17 +15,17 @@ Most rules here are tests, so CI tells you when one breaks. Read a test's docstr
 |---|---|
 | `tests/test_public_api.py` | `__all__` sorted, unique and importable; `SUBMODULES` is exactly the set of modules; every submodule declares a sorted `__all__`; the `py.typed` marker ships; `__version__` is dotted |
 | `tests/test_capabilities.py` | `docs/api/capabilities.md` is current; no name is bound to two different objects |
-| `--doctest-modules` on `src/mypackage` (`addopts`) | Every docstring `Examples:` block runs and prints what it says |
+| `--doctest-modules` on `src/meshax` (`addopts`) | Every docstring `Examples:` block runs and prints what it says |
 | `tests/test_smoothing.py` (`SMOOTHERS`) | Smoothers never mutate their input, return a new list, leave constants unchanged |
 | `tests/test_transforms.py` (`TestProtocols`, `TestPipeline`) | Every transform satisfies `Transform` (fitted ones `Fittable`); `NotFittedError` before `fit`; sequential fitting; no mutation |
-| `tests/test_exceptions.py` | The hierarchy: every error is a `MypackageError` and its stdlib base |
+| `tests/test_exceptions.py` | The hierarchy: every error is a `MeshaxError` and its stdlib base |
 | `tests/test_cli.py` | Injected streams, exit codes 0 / 1 / 2, finite-only input, the `[project.scripts]` entry point |
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
 | `tests/test_plugin_skill.py` | The downstream plugin's worked example runs and its quoted numbers hold; every name the plugin skill and reviewer mention exists |
-| `[tool.coverage.report] fail_under = 90` | Coverage of `src/mypackage` in every whole coverage run: CI (on the unit tier) and `uv run poe test-cov` |
+| `[tool.coverage.report] fail_under = 90` | Coverage of `src/meshax` in every whole coverage run: CI (on the unit tier) and `uv run poe test-cov` |
 | `strict_markers = true` | Only the registered tier markers (`docs`, `slow`, `integration`, `validation`, `proof`) exist |
 | `.github/scripts/ci_tiers.py`, loaded in CI | A unit test in a file the pull request changes takes at most 10 s, twice the budget, and no unit test reads a file that a docs-only pull request could change |
-| ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo, notebook code cells included), format, types on `src/mypackage` and `scripts` |
+| ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo, notebook code cells included), format, types on `src/meshax` and `scripts` |
 
 ## Test tiers
 
@@ -63,7 +63,7 @@ A proof holds for every value of the arrays, where a test holds for the ones it 
 
 <!-- template-example: this paragraph only. The example draws no random numbers; its tests use fixed fixtures in tests/conftest.py. -->
 
-`mypackage` draws no random numbers; its tests use the fixed series in `tests/conftest.py`.
+`meshax` draws no random numbers; its tests use the fixed series in `tests/conftest.py`.
 
 - **Incidental randomness** (any draw would do): seed it (`random.Random(0)`, `numpy.random.default_rng(0)`, a fixed key) so a failure reproduces.
 - **Sampling behaviour under test** (a Monte Carlo estimate, a statistical property): bound the statistic by its own sampling distribution (a number of standard errors, a test's p-value floor), not by a tolerance tuned on one draw, and say in a comment where the bound comes from.

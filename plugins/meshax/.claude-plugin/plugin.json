@@ -1,0 +1,11 @@
+{
+  "name": "meshax",
+  "description": "Analyse one-dimensional numeric series on meshax — descriptive statistics and streaming accumulators, moving-average, median and exponential smoothing with explicit boundary handling, and fit / apply transforms composed into pipelines — instead of hand-rolling loops, validators and scalers.",
+  "author": {
+    "name": "jejjohnson"
+  },
+  "homepage": "https://jejjohnson.github.io/meshax/agents/",
+  "repository": "https://github.com/jejjohnson/meshax",
+  "license": "MIT",
+  "keywords": ["statistics", "smoothing", "time-series", "transforms", "pipeline"]
+}

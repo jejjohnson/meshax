@@ -1,13 +1,13 @@
 [project]
-name = "mypackage"
-version = "0.1.7"
-description = "My short description for my project."
+name = "meshax"
+version = "0.0.0"
+description = "Unstructured triangle meshes and conservative finite-volume operators on them, on NumPy or JAX."
 authors = [
     {name="J. Emmanuel Johnson", email="jemanjohnson34@gmail.com"},
 ]
 license = { file = "LICENSE" }
 readme = "README.md"
-keywords = []
+keywords = ["mesh", "finite-volume", "unstructured-grid", "oceanography", "numpy", "jax"]
 requires-python = ">=3.12"
 classifiers = [
     "Topic :: Scientific/Engineering",
@@ -19,16 +19,46 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Development Status :: 2 - Pre-Alpha",
 ]
-dependencies = []
+# No jax and no equinox: the operators run on NumPy, and the structures register
+# as JAX pytrees only once JAX is imported. jaxtyping imports JAX lazily.
+dependencies = [
+    "numpy>=2.0",
+    "einx>=0.4.3",
+    "jaxtyping>=0.3",
+    # The sphere the spherical geometry is measured on.
+    "geophysix>=0.0.14",
+    # The array backend (pipekit_array.arrays), and on_import for the pytrees.
+    "pipekit-ops>=0.4.0",
+    "pipekit-array[numpy,compat]>=0.3.0",
+]
+
+[project.optional-dependencies]
+# `meshax.solvers`, and `icosphere` (functax builds it). `import meshax`
+# imports none of these.
+jax = [
+    "jax>=0.10",
+    "jaxlib>=0.10",
+    "equinox>=0.13.8",
+    "lineax>=0.1.1",
+    "gaussx-linalg>=0.10.0",
+    "functax[jax]>=0.0.18",
+]
+# `meshax.build`, the host-side meshing, and the host factorisation of
+# `meshax.solvers`.
+scipy = ["scipy>=1.14"]
 
 [project.urls]
-Repository = "https://github.com/jejjohnson/mypackage"
-
-[project.scripts]
-mypackage = "mypackage.cli:main"
+Repository = "https://github.com/jejjohnson/meshax"
 
 [dependency-groups]
 dev = [
+    "meshax[jax,scipy]",
+    # The hand-off tests: the Core libraries that take a mesh as two arrays.
+    "kernellib>=0.0.24",
+    # The quasi-geostrophic acceptance test steps with integrix.march.
+    "integrix>=0.0.18",
+    "hypothesis>=6.100",
+    "pytest-xdist>=3.6",
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
     "pre-commit>=4.7.0",
@@ -65,12 +95,34 @@ docs = [
     "pygments>=2.21.0,<2.22",
 ]
 
+[tool.uv]
+# The siblings pin one another at different tags, and uv takes one ref per
+# repository: hold each on the tag of the sources below.
+override-dependencies = [
+    "functax[jax] @ git+https://github.com/jejjohnson/functax@v0.0.18",
+    "gaussx-infer @ git+https://github.com/jejjohnson/gaussx@gaussx-v0.10.0#subdirectory=packages/gaussx-infer",
+    "gaussx-linalg @ git+https://github.com/jejjohnson/gaussx@gaussx-v0.10.0#subdirectory=packages/gaussx-linalg",
+    "gaussx-sketch @ git+https://github.com/jejjohnson/gaussx@gaussx-v0.10.0#subdirectory=packages/gaussx-sketch",
+    "geophysix @ git+https://github.com/jejjohnson/geophysix@v0.0.14",
+]
+
+[tool.uv.sources]
+# None of these is on PyPI yet, so each resolves from its release tag.
+functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.18" }
+gaussx-linalg = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-linalg" }
+geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.14" }
+integrix = { git = "https://github.com/jejjohnson/integrix", tag = "v0.0.18" }
+kernellib = { git = "https://github.com/jejjohnson/kernellib", tag = "v0.0.24" }
+# Both pipekit packages at the tag geophysix pins.
+pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-ops-v0.4.2" }
+pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-ops-v0.4.2" }
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mypackage"]
+packages = ["src/meshax"]
 
 [tool.ruff]
 target-version = "py312"
@@ -78,10 +130,11 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
-ignore = ["E402", "E721", "E731", "E741"]
+# F722 and F821: jaxtyping shape strings; UP037 would unquote them.
+ignore = ["E402", "E721", "E731", "E741", "F722", "F821", "UP037"]
 # Docstrings and comments carry Unicode maths (eman-style-math, "Maths
 # notation" in .claude/rules/maths.md), so the maths glyphs that look like ASCII are allowed.
-allowed-confusables = ["−", "×", "∗", "∣", "α", "γ", "ι", "ν", "ο", "ρ", "σ", "υ"]
+allowed-confusables = ["−", "×", "∗", "∣", "∖", "∼", "ℓ", "α", "γ", "ι", "ν", "ο", "ρ", "σ", "υ"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
@@ -100,10 +153,10 @@ docstring-code-line-length = 72
 python-version = "3.12"
 
 [tool.pytest.ini_options]
-# `src/mypackage` is a testpath so that --doctest-modules collects the
+# `src/meshax` is a testpath so that --doctest-modules collects the
 # ``Examples:`` blocks in every Google-style docstring. They are executable
 # documentation: if an example in the docs goes stale, CI fails.
-testpaths = ["tests", "src/mypackage"]
+testpaths = ["tests", "src/meshax"]
 # Test tiers (see "Test tiers" in .claude/rules/tests.md): the same names in every repository.
 strict_markers = true
 markers = [
@@ -115,13 +168,13 @@ markers = [
 ]
 addopts = """\
     --doctest-modules \
-    --cov=src/mypackage \
+    --cov=src/meshax \
     --cov-report=term-missing \
     --cov-report=xml:coverage.xml\
 """
 
 [tool.coverage.run]
-source = ["src/mypackage"]
+source = ["src/meshax"]
 omit = ["tests/*"]
 
 [tool.coverage.report]
@@ -149,7 +202,7 @@ envfile = { optional = ".env" }
 
 [tool.poe.env]
 # Overridable from .env or the shell.
-PKGROOT.default = "src/mypackage"
+PKGROOT.default = "src/meshax"
 TYPECHECK_EXTRA.default = "scripts"
 
 # --- Meta -------------------------------------------------------------------

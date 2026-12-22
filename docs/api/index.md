@@ -1,11 +1,11 @@
 # API Reference
 
-Everything listed in `mypackage.__all__` is importable from the top level:
+Everything listed in `meshax.__all__` is importable from the top level:
 
 ```python
-import mypackage as mp
+import meshax as mp
 
-mp.summarize(...)  # same object as mypackage.stats.summarize
+mp.summarize(...)  # same object as meshax.stats.summarize
 ```
 
 The submodules below are an implementation detail you are welcome to reach
@@ -21,12 +21,12 @@ public name on one page, with a one-line summary each.
 | [Transforms](transforms.md) | `Standardize`, `MinMaxScale`, `Clip`, `MovingAverage`, `Pipeline`, `chain` |
 | [Utilities](utils.md) | `as_floats`, `require_non_empty`, `require_positive`, `Window`, `timer` |
 | [Protocols](typing.md) | `Series`, `Transform`, `Fittable` |
-| [Exceptions](exceptions.md) | `MypackageError`, `ValidationError`, `EmptySeriesError`, `NotFittedError` |
+| [Exceptions](exceptions.md) | `MeshaxError`, `ValidationError`, `EmptySeriesError`, `NotFittedError` |
 | [CLI](cli.md) | `main`, `build_parser` |
 
 ## Package overview
 
-::: mypackage
+::: meshax
     options:
       members: false
       show_root_heading: false
