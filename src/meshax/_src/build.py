@@ -308,8 +308,10 @@ def _without_folds(
     moved: Float[np.ndarray, "vertex 2"],
 ) -> Float[np.ndarray, "vertex 2"]:
     """The moved vertices, with the corners of a cell that folded put back."""
+    # a cell that was flat before cannot be put right
+    was_open = double_area(vertices[mesh.cell_vertices]) > 0.0
     while True:
-        folded = double_area(moved[mesh.cell_vertices]) <= 0.0
+        folded = was_open & (double_area(moved[mesh.cell_vertices]) <= 0.0)
         if not folded.any():
             return moved
         back = np.unique(mesh.cell_vertices[folded])

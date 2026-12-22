@@ -206,6 +206,29 @@ class TestAdjoint:
             solve, (source, shift, value), order=1, modes=["rev"], eps=1e-5, rtol=1e-6
         )
 
+    @pytest.mark.parametrize("dtype", [np.float32, np.float64])
+    @pytest.mark.parametrize("size", [1e-12, 1e-6, 1e6])
+    def test_a_small_cotangent_is_solved_as_well_as_a_large_one(
+        self, small: mx.MeshGeometry, size: float, dtype: Any
+    ) -> None:
+        # the gradient of a scaled cost is the scaled gradient of the cost
+        rng = np.random.default_rng(0)
+        source, weight = rng.normal(size=(2, small.mesh.n_vertices)).astype(dtype)
+        geometry = jax.tree.map(lambda leaf: jnp.asarray(leaf, dtype=dtype), small)
+        operator = solvers.helmholtz_operator(
+            geometry, shift=dtype(0.5), boundary={"coast": mx.Dirichlet(dtype(0.0))}
+        )
+
+        def cost(source: Any, size: float) -> jax.Array:
+            return size * (weight * solvers.solve_helmholtz(operator, source)).sum()
+
+        found = jax.grad(cost)(jnp.asarray(source), size) / size
+        assert found.dtype == dtype
+        exact = solvers.solve_helmholtz(operator, weight, solver=solvers.HostLU())
+        # ten times the tolerance of the default solver
+        limit = 1e-5 if dtype == np.float32 else 1e-11
+        np.testing.assert_allclose(found, exact, atol=limit)
+
     def test_the_factor_follows_the_matrix(self, small: mx.MeshGeometry) -> None:
         # the factors are kept by the content of the matrix, not by its shape
         source = np.random.default_rng(0).normal(size=small.mesh.n_vertices)
@@ -254,3 +277,15 @@ def test_a_kernel_goes_round_an_island() -> None:
     in_the_open = np.hypot(x - 50.0, y - 45.0).argmin()
     assert (kernel > 0.0).all()
     assert kernel[behind] < 0.2 * kernel[in_the_open]
+
+
+def test_every_basin_needs_a_given_value() -> None:
+    corners = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+    two = np.concatenate([corners, corners + 5.0])
+    mesh = mx.from_triangles(two, np.array([[0, 1, 2], [3, 4, 5]]))
+    mesh = mx.tag_edges(mesh, np.arange(6) == 0, tag="open")
+    operator = solvers.stiffness_operator(
+        mx.plane_geometry(mesh), boundary={"open": mx.Dirichlet(0.0)}
+    )
+    with pytest.raises(mx.SolverError, match="up to a constant"):
+        solvers.solve_poisson(operator, np.zeros(6))

@@ -332,12 +332,10 @@ def curl(
         >>> bool(np.allclose(mx.curl(along, geometry, at="cell"), 0.0, atol=1e-14))
         True
     """
-    volumes = control_volumes(geometry, at)
     check_length(circulation, geometry.mesh.n_edges, name="circulation", dim="edge")
-    total = einx.sum("... volume [degree]", volumes.outflow(circulation))
     # at the tail the dual edge, from c⁻ to c⁺, runs clockwise
     turn = -1.0 if at == "vertex" else 1.0
-    return turn * total / metric_like(volumes.area, circulation)
+    return turn * divergence(circulation, geometry, at=at)
 
 
 def stiffness_apply(
@@ -389,9 +387,10 @@ def laplacian(
         at="vertex":  (∇²x)_v = −[G x]_v / w_v
         at="cell":    (∇²x)_c = (1/w_c) ∑_{e∈c} (ℓ_e/d_e) (x_{c'} − x_c)
 
-    Point by point the vertex form is accurate to about 13 % with the median
-    dual and 3 % with the Voronoi dual, however fine the mesh; averaged over
-    the mesh, or in an elliptic problem, both converge.
+    Point by point the vertex form does not converge: on an icosphere it stays
+    about 13 % off with the median dual and 3 % with the Voronoi dual, and where
+    two spacings of a graded mesh meet it can be 100 % off. Averaged over the
+    mesh, or in an elliptic problem, both converge.
 
     Args:
         field: x, one value per control volume.
@@ -475,7 +474,8 @@ def dual_flux_from_streamfunction(
 
     Its divergence at interior vertices is zero to rounding, whatever ψ is. At a
     boundary vertex it is what crosses the boundary there, and zero if ψ is
-    constant along it.
+    constant along it. It belongs to the dual cells of
+    [`MedianDual`][meshax.MedianDual], whose corners are the centroids.
 
     Algorithm:
         1. Average the streamfunction over the corners of every cell.

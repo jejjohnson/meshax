@@ -51,6 +51,8 @@ The same in every repository of the stack; the plugin's reviewers hold the full 
 
 - The Green-Gauss gradient on a sphere must subtract the cell mean of the edge values, or a constant field gets a radial gradient.
 - `jax.enable_x64()` as a context is not seen by the thread of a host callback: tests set the global flag.
+- The backend comes from every array that meets in a `where`, not from the field alone: a traced geometry or boundary value may meet a host field.
+- A solve inside `custom_linear_solve` must scale its own right-hand side, or a small cotangent passes an absolute tolerance unsolved.
 - einx raises on an axis of length 0 (a mesh with no interior edge).
 - An array that is padded (`vertex_edges`) needs its sign, which is 0 on a pad, in every sum.
 

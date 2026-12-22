@@ -344,6 +344,49 @@ class TestBoundary:
             mx.advect(cells, flux, channel, boundary_flux=flux, **at_cells)
 
 
+@pytest.mark.parametrize("at", ["vertex", "cell"])
+def test_a_traced_geometry_with_a_host_field(
+    basin_geometry: mx.MeshGeometry, at: Any
+) -> None:
+    field = np.random.default_rng(0).normal(size=n_volumes(basin_geometry.mesh, at))
+    flux = closed_current(basin_geometry, at)
+
+    def tendency(geometry: mx.MeshGeometry, outside: Any) -> Any:
+        moved = mx.advect(
+            field,
+            flux,
+            geometry,
+            at=at,
+            scheme=mx.Muscl(),
+            boundary={"coast": mx.Dirichlet(outside)},
+            boundary_flux=flux if at == "vertex" else None,
+        )
+        if at == "cell":
+            return moved
+        return moved + mx.diffuse(field, geometry, at="vertex", diffusivity=50.0)
+
+    np.testing.assert_allclose(
+        jax.jit(tendency)(basin_geometry, 1.0),
+        tendency(basin_geometry, 1.0),
+        atol=1e-12 * np.abs(field).max(),
+    )
+
+
+def test_a_positive_field_stays_positive_at_cells(
+    basin_geometry: mx.MeshGeometry,
+) -> None:
+    flux = closed_current(basin_geometry, "cell")
+    number = mx.courant_number(flux, basin_geometry, 1.0, at="cell").max()
+    time_step = 1.0 / (3.0 * number)
+    rng = np.random.default_rng(1)
+    field = rng.uniform(size=basin_geometry.mesh.n_cells) ** 8
+    for _ in range(50):
+        field = field + time_step * mx.advect(
+            field, flux, basin_geometry, at="cell", scheme=mx.Muscl()
+        )
+        assert field.min() > -1e-15
+
+
 class TestDiffuse:
     def test_it_is_the_laplacian_times_the_diffusivity(
         self, acute_geometry: mx.MeshGeometry

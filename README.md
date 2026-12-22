@@ -51,7 +51,7 @@ None of it needs JAX. The operators are written against the array API through [p
 ## 🌟 Highlights
 
 - 🏝️ **Coasts as data**: `select_cells` cuts a mesh to the sea, `clean` removes puddles and pinched corners, and `tag_edges` names the open boundaries, so a boundary condition is given per name.
-- 📐 **Two places for a field**: every operator takes `at="vertex"` or `at="cell"`, and the vertex cells are the median dual (any mesh) or the Voronoi dual (acute meshes and the sphere).
+- 📐 **Two places for a field**: every operator takes `at="vertex"` or `at="cell"`, and the vertex cells are the median dual (any mesh) or the Voronoi dual (acute meshes, for diffusion).
 - 🌊 **Transport that keeps its total**: `advect` with `Centred`, `Upwind` or `Muscl`, the last with a choice of gradient and limiter.
 - 🧮 **The cotangent Laplacian**: `laplacian`, `diffuse` and `stiffness_apply` at vertices are the linear finite-element stiffness matrix, symmetric and zero on a constant.
 - 🔁 **Potential vorticity to streamfunction**: `solve_helmholtz` solves with conjugate gradients on any device or with a stored SciPy factor on a CPU, and reverse mode costs one more solve.

@@ -104,6 +104,18 @@ class Topology:
         missing = self.edge_cells < 0
         return einx.any("edge [side]", missing)
 
+    @property
+    def outward_sign(self) -> Int[np.ndarray, " edge"]:
+        """+1 where the normal of a boundary edge points outward, else −1.
+
+        The normal goes from c⁻ to c⁺, so it points outward if c⁻ is the one cell.
+        """
+        return np.where(self.edge_cells[:, 0] >= 0, 1, -1)
+
+    def tagged(self, tag: str) -> Bool[np.ndarray, " edge"]:
+        """The boundary edges of a tag in ``tag_names``."""
+        return self.edge_tag == self.tag_names.index(tag) + 1
+
     @functools.cached_property
     def interior(self) -> Bool[np.ndarray, " vertex"]:
         """True at a vertex that touches no boundary edge."""

@@ -116,6 +116,19 @@ class TestPlane:
         )
 
 
+def test_voronoi_refuses_a_right_angle_at_projected_coordinates() -> None:
+    # at 5 × 10⁶ m the corners of a 10 m cell are rounded to 10⁻⁹ m
+    square = 10.0 * np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+    for angle in np.linspace(0.1, 1.4, 50):
+        turn = np.array(
+            [[np.cos(angle), np.sin(angle)], [-np.sin(angle), np.cos(angle)]]
+        )
+        corners = square @ turn + np.array([5.0e5, 5.0e6])
+        mesh = mx.from_triangles(corners, np.array([[0, 1, 2], [0, 2, 3]]))
+        with pytest.raises(mx.GeometryError):
+            mx.plane_geometry(mesh, dual=mx.VoronoiDual())
+
+
 class TestSphere:
     @pytest.mark.parametrize("dual", [mx.MedianDual(), mx.VoronoiDual()])
     def test_the_areas_cover_the_sphere(self, dual: mx.DualRule) -> None:

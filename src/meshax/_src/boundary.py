@@ -7,9 +7,9 @@ import dataclasses
 from collections.abc import Mapping
 
 from jaxtyping import Float
-from pipekit_array.arrays import constants_like, namespace_of, register_record
+from pipekit_array.arrays import namespace_of, register_record
 
-from meshax._src._arrays import Array
+from meshax._src._arrays import Array, metric_like
 from meshax._src.topology import Topology
 from meshax.exceptions import BoundaryError
 
@@ -120,8 +120,8 @@ class Dirichlet(EdgeCondition):
         inside_value: Float[Array, "*batch edge"],
     ) -> Float[Array, "*batch edge"]:
         """max(U, 0) x_inside + min(U, 0) x_outside."""
-        xp = namespace_of(outward_flux, inside_value)
-        outside_value = constants_like(self.value, inside_value, xp)
+        outside_value = metric_like(self.value, inside_value)
+        xp = namespace_of(outward_flux, inside_value, outside_value)
         upwind_value = xp.where(outward_flux > 0.0, inside_value, outside_value)
         return outward_flux * upwind_value
 
@@ -157,7 +157,9 @@ def boundary_transport(
     xp = namespace_of(outward_flux, inside_value)
     transport = xp.zeros_like(outward_flux * inside_value)
     for tag, condition in boundary.items():
-        tagged = xp.asarray(topology.edge_tag == topology.tag_names.index(tag) + 1)
         carried = condition.transport(outward_flux, inside_value)
+        # the value of a condition may be traced where the field is not
+        xp = namespace_of(transport, carried)
+        tagged = xp.asarray(topology.tagged(tag))
         transport = xp.where(tagged, carried, transport)
     return transport

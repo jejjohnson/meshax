@@ -259,7 +259,7 @@ def boundary_loops(mesh: TriMesh) -> tuple[Int[np.ndarray, " loop"], ...]:
     boundary = mesh.boundary_edges
     tail, head = np.unstack(mesh.edge_vertices[boundary], axis=1)
     # the one cell of the edge walks it from tail to head if it is c⁻
-    with_cell = mesh.edge_cells[boundary, 0] >= 0
+    with_cell = mesh.topology.outward_sign[boundary] > 0
     start = np.where(with_cell, tail, head)
     stop = np.where(with_cell, head, tail)
     if np.unique(start).size != start.size:

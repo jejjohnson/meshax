@@ -11,7 +11,7 @@ from geophysix.earth import SPHERE, Ellipsoid
 from jaxtyping import Bool, Float, Int
 from pipekit_array.arrays import register_record
 
-from meshax._src._arrays import Array
+from meshax._src._arrays import Array, unit
 from meshax._src.topology import Topology, build_topology, check_tables
 from meshax.exceptions import MeshError, MissingExtraError
 
@@ -148,7 +148,7 @@ class TriMesh:
         if tag not in self.tag_names:
             msg = f"the mesh has no tag {tag!r}; its tags are {list(self.tag_names)}"
             raise MeshError(msg)
-        return self.edge_tag == self.tag_names.index(tag) + 1
+        return self.topology.tagged(tag)
 
 
 register_record(TriMesh, meta_fields=("topology",))
@@ -192,7 +192,8 @@ def from_triangles(
 
     Raises:
         MeshError: If a shape or an index is wrong, a coordinate is not finite,
-            a vertex belongs to no cell, or the cells overlap.
+            a vertex belongs to no cell, or two cells lie on the same side of an
+            edge. Cells that overlap without sharing an edge are not found.
 
     Examples:
         A clockwise triangle is turned round:
@@ -254,8 +255,7 @@ def icosphere(level: int, *, earth: Ellipsoid = SPHERE) -> TriMesh:
     unit_vertices, triangles = unit_icosphere(level)
     points = np.asarray(unit_vertices, dtype=np.float64)
     # functax returns float32 unless JAX is in x64 mode: put them back on the sphere
-    norm = np.sqrt(einx.sum("vertex [dim]", points**2))
-    vertices = einx.divide("vertex dim, vertex", points, norm) * earth.mean_radius
+    vertices = unit(points) * earth.mean_radius
     return from_triangles(vertices, np.asarray(triangles))
 
 

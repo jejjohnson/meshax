@@ -4,12 +4,21 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+import einx
+from jaxtyping import Float
 from pipekit_array.arrays import as_inexact, constants_like, namespace_of
 
 from meshax.exceptions import MeshError
 
 
-__all__ = ["Array", "Placement", "check_length", "check_placement", "metric_like"]
+__all__ = [
+    "Array",
+    "Placement",
+    "check_length",
+    "check_placement",
+    "metric_like",
+    "unit",
+]
 
 
 # A field is an array of any library that pipekit_array.arrays knows.
@@ -52,3 +61,10 @@ def metric_like(metric: Array, field: Array) -> Array:
     """
     xp = namespace_of(field, metric)
     return constants_like(metric, as_inexact(field), xp)
+
+
+def unit(vectors: Float[Array, "n dim"]) -> Float[Array, "n dim"]:
+    """Each vector divided by its length."""
+    xp = namespace_of(vectors)
+    length = xp.sqrt(einx.sum("n [dim]", vectors**2))
+    return einx.divide("n dim, n -> n dim", vectors, length)

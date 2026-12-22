@@ -119,3 +119,10 @@ class TestSmooth:
             build.smooth(mx.icosphere(0))
         with pytest.raises(mx.MeshError, match="relaxation"):
             build.smooth(basin, relaxation=2.0)
+
+    def test_a_flat_cell_on_the_boundary_does_not_stop_it(self) -> None:
+        points = [[0, 0], [1, 0], [1, 1], [0, 1], [0.7, 0.6], [0.5, 0]]
+        cells = [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5]]
+        mesh = mx.from_triangles(np.array(points, dtype=float), np.array(cells))
+        moved = build.smooth(mesh, relaxation=1.0)
+        np.testing.assert_allclose(moved.vertices[4], 0.5, atol=1e-12)

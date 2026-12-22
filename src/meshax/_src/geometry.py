@@ -12,7 +12,7 @@ from geophysix.earth import SPHERE, Ellipsoid
 from jaxtyping import Float
 from pipekit_array.arrays import register_record
 
-from meshax._src._arrays import Array
+from meshax._src._arrays import Array, unit
 from meshax._src.mesh import TriMesh, flat_cell_area
 from meshax._src.topology import connected_components
 from meshax.exceptions import GeometryError
@@ -32,6 +32,9 @@ __all__ = [
 
 # A cell flatter than this, as a fraction of its longest edge squared, has no area.
 _FLAT = 1e-12
+# A cotangent below this is a right angle. In projected coordinates of 10⁷ m a
+# 10 m cell has a cotangent to about 10⁻¹⁰ only.
+_RIGHT_ANGLE = 1e-6
 
 # How far a vertex may be from the sphere, as a fraction of its radius.
 _OFF_SPHERE = 1e-9
@@ -134,6 +137,11 @@ class VoronoiDual(DualRule):
     more accurate point by point than with [`MedianDual`][meshax.MedianDual].
     Every cell must be acute: in the others the circumcentre is outside.
 
+    Use it for diffusion and elliptic problems. To advect a field at vertices use
+    [`MedianDual`][meshax.MedianDual]: the flux of a streamfunction is taken
+    between centroids, so with this rule the tendency converges on average, and
+    at the worst vertex of an icosphere it stays 11 % off.
+
     Examples:
         In an equilateral cell the two rules agree:
 
@@ -168,7 +176,7 @@ class VoronoiDual(DualRule):
         Raises:
             GeometryError: If a cell is not acute.
         """
-        obtuse = einx.any("cell [corner]", cotangent <= _FLAT)
+        obtuse = einx.any("cell [corner]", cotangent <= _RIGHT_ANGLE)
         if obtuse.any():
             worst = np.flatnonzero(obtuse)[:5].tolist()
             msg = (
@@ -387,12 +395,6 @@ def plane_geometry(mesh: TriMesh, *, dual: DualRule = MedianDual()) -> MeshGeome
     )
 
 
-def _unit(vectors: Float[np.ndarray, "n dim"]) -> Float[np.ndarray, "n dim"]:
-    """Each vector divided by its length."""
-    length = np.sqrt(einx.sum("n [dim]", vectors**2))
-    return einx.divide("n dim, n", vectors, length)
-
-
 def _spherical_area(
     corners: Float[np.ndarray, "cell corner dim"],
 ) -> Float[np.ndarray, " cell"]:
@@ -469,7 +471,7 @@ def sphere_geometry(
         )
         raise GeometryError(msg)
     corners = _corner_geometry(mesh)
-    unit_vertices = _unit(vertices)
+    unit_vertices = unit(vertices)
 
     # --- cells ---
     # w_c = R² Ω_c
@@ -478,16 +480,16 @@ def sphere_geometry(
         clockwise = int((cell_area <= 0.0).sum())
         msg = f"{clockwise} cell(s) are clockwise seen from outside the sphere"
         raise GeometryError(msg)
-    centre = radius * _unit(_cell_centre(mesh, corners, dual))
+    centre = radius * unit(_cell_centre(mesh, corners, dual))
 
     # --- edges ---
     tail, head = np.unstack(unit_vertices[mesh.edge_vertices], axis=1)
     chord = np.sqrt(einx.sum("edge [dim]", (head - tail) ** 2))
     # ℓ = 2 R asin(|s_head − s_tail| / 2)
     length = 2.0 * radius * np.arcsin(0.5 * chord)
-    upward = _unit(tail + head)
+    upward = unit(tail + head)
     # n = t × k: to the right of the edge, where c⁺ is
-    normal = np.linalg.cross(_unit(head - tail), upward)
+    normal = np.linalg.cross(unit(head - tail), upward)
     return MeshGeometry(
         mesh=mesh,
         cell_area=cell_area,

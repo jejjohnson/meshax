@@ -19,9 +19,11 @@ import numpy as np
 from jaxtyping import Array, ArrayLike, Float, Int
 from pipekit_array.arrays import concrete
 
-from meshax._src._arrays import check_length
+from meshax._src._arrays import check_length, metric_like
 from meshax._src.boundary import Dirichlet, EdgeCondition, Wall, check_tags
 from meshax._src.geometry import MeshGeometry
+from meshax._src.operators import stiffness_apply
+from meshax._src.topology import connected_components
 from meshax.exceptions import BoundaryError, MissingExtraError, SolverError
 
 
@@ -76,7 +78,7 @@ def _given_values(
     """
     mesh = geometry.mesh
     given = np.zeros(mesh.n_vertices, dtype=bool)
-    values = jnp.zeros(mesh.n_vertices)
+    values = jnp.zeros(mesh.n_vertices, dtype=jnp.asarray(geometry.edge_weight).dtype)
     for tag, condition in boundary.items():
         if isinstance(condition, Wall):
             # no normal gradient: the natural condition of the weak form
@@ -88,7 +90,7 @@ def _given_values(
         on_tag = np.zeros(mesh.n_vertices, dtype=bool)
         on_tag[ends] = True
         given |= on_tag
-        values = jnp.where(on_tag, condition.value, values)
+        values = jnp.where(on_tag, metric_like(condition.value, values), values)
     return given, values
 
 
@@ -166,17 +168,18 @@ def helmholtz_operator(
         symmetric=True,
         tags=lx.positive_semidefinite_tag,
     )
-    # −G_fd ψ_d: across an edge with one given end, (d_e/ℓ_e) ψ_d
-    lift = jnp.zeros(mesh.n_vertices, dtype=weight.dtype)
-    lift = lift.at[tail].add(weight * boundary_value[head])
-    lift = lift.at[head].add(weight * boundary_value[tail])
+    # −G_fd ψ_d, with ψ_d = 0 at the free vertices
+    lift = -stiffness_apply(boundary_value, geometry)
     known_zero = known_shift is not None and not np.any(known_shift)
+    # a basin with no given value has a constant in its null space
+    basin = connected_components(mesh.n_vertices, mesh.edge_vertices)
+    all_pinned = np.unique(basin[given]).size == np.unique(basin).size
     return EllipticOperator(
         matrix=matrix,
         free=jnp.asarray(free),
         boundary_value=boundary_value,
         lift=lift[free],
-        is_definite=bool(given.any()) or not known_zero,
+        is_definite=all_pinned or not known_zero,
         has_shift=not known_zero,
     )
 
@@ -347,7 +350,8 @@ def solve_helmholtz(
 
     Algorithm:
         1. Take b at the free vertices and add the lift −G_fd ψ_d.
-        2. Divide by the largest entry, so that a tolerance has no unit.
+        2. Divide by the largest entry, so that a tolerance has no unit. The
+           adjoint does the same with its own right-hand side.
         3. Solve A ψ_f = b_f, for each batch entry.
         4. Put ψ_f and the given values together.
 
@@ -364,8 +368,8 @@ def solve_helmholtz(
 
     Raises:
         MeshError: If ``integrated_source`` has not one value per vertex.
-        SolverError: If the problem has no unique solution: k² = 0 and no value
-            is given anywhere.
+        SolverError: If the problem has no unique solution: k² = 0 and a basin
+            has no given value.
 
     Examples:
         From a streamfunction to its potential vorticity and back:
@@ -400,12 +404,20 @@ def solve_helmholtz(
     right_side = source[..., operator.free] + operator.lift
 
     def solve_one(vector: Float[Array, " free"]) -> Float[Array, " free"]:
-        # the scale is a constant of the solve, whatever it depends on
-        largest = jax.lax.stop_gradient(jnp.max(jnp.abs(vector)))
-        scale = jnp.where(largest > 0.0, largest, 1.0)
         chosen = _default_solver(vector.dtype) if solver is None else solver
-        scaled = gl.linear_solve(operator.matrix, vector / scale, solver=chosen)
-        return scale * scaled
+
+        def scaled_solve(_: Any, right: Float[Array, " free"]) -> Any:
+            largest = jnp.max(jnp.abs(right))
+            scale = jnp.where(largest > 0.0, largest, 1.0)
+            return scale * gl.linear_solve(
+                operator.matrix, right / scale, solver=chosen
+            )
+
+        # the adjoint goes through scaled_solve too, with a scale of its own:
+        # a small cotangent would otherwise pass the tolerance unsolved
+        return jax.lax.custom_linear_solve(
+            operator.matrix.mv, vector, scaled_solve, symmetric=True
+        )
 
     free_value = jnp.vectorize(solve_one, signature="(free)->(free)")(right_side)
     given = jnp.broadcast_to(operator.boundary_value, source.shape)

@@ -11,7 +11,7 @@ import numpy as np
 from jaxtyping import Float
 from pipekit_array.arrays import namespace_of
 
-from meshax._src._arrays import Array, Placement, check_length, metric_like
+from meshax._src._arrays import Array, Placement, check_length, metric_like, unit
 from meshax._src.boundary import EdgeCondition, Wall, boundary_transport, check_tags
 from meshax._src.geometry import MeshGeometry
 from meshax._src.operators import (
@@ -139,11 +139,11 @@ def _tangent_components(
         axes = einx.id("axis dim -> volume axis dim", np.eye(2), volume=n_volumes)
         return displacement, metric_like(axes, field)
     centre = metric_like(volumes.centre, field)
-    upward = _unit(centre)
+    upward = unit(centre)
     # the axis least aligned with the vertical, a constant of the mesh
     smallest = xp.argmin(xp.abs(upward), axis=-1)
     helper = xp.eye(3, dtype=upward.dtype)[smallest]
-    first = _unit(xp.linalg.cross(helper, upward))
+    first = unit(xp.linalg.cross(helper, upward))
     second = xp.linalg.cross(upward, first)
     axes = xp.stack([first, second], axis=1)
     components = einx.dot(
@@ -152,13 +152,6 @@ def _tangent_components(
         axes,
     )
     return components, axes
-
-
-def _unit(vectors: Float[Array, "volume dim"]) -> Float[Array, "volume dim"]:
-    """Each vector divided by its length."""
-    xp = namespace_of(vectors)
-    length = xp.sqrt(einx.sum("volume [dim]", vectors**2))
-    return einx.divide("volume dim, volume", vectors, length)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -190,12 +183,12 @@ class LeastSquares(GradientRule):
         at: Placement,
     ) -> Float[Array, "*batch volume dim"]:
         """The gradient in every control volume."""
-        xp = namespace_of(field)
         volumes = control_volumes(geometry, at)
         # the metric in its own precision: a difference of coordinates loses digits
         centre = volumes.centre
         displacement = _from_centre(centre[volumes.neighbours], centre)
         displacement = metric_like(displacement, field)
+        xp = namespace_of(field, displacement)
         components, axes = _tangent_components(volumes, displacement, field)
 
         # --- the normal equations, M g = b ---
@@ -337,7 +330,7 @@ class BarthJespersen(Limiter):
         room: Float[Array, "*batch volume degree"],
     ) -> Float[Array, "*batch volume degree"]:
         """min(1, Δ_max / Δ)."""
-        xp = namespace_of(increment)
+        xp = namespace_of(increment, room)
         exceeds = xp.abs(increment) > xp.abs(room)
         # Δ_max / Δ, only where it is below one, so that Δ ≠ 0
         ratio = room / xp.where(exceeds, increment, 1.0)
@@ -374,7 +367,7 @@ class Venkatakrishnan(Limiter):
         room: Float[Array, "*batch volume degree"],
     ) -> Float[Array, "*batch volume degree"]:
         """The smooth factor, at most 1."""
-        xp = namespace_of(increment)
+        xp = namespace_of(increment, room)
         product = room * increment
         base = room**2 + self.epsilon**2
         # Δ_max² + 2 Δ² + Δ_max Δ + ε²
@@ -490,7 +483,8 @@ class Muscl(Reconstruction):
 
     Second order where the field is smooth, and first order at a front. With
     [`BarthJespersen`][meshax.BarthJespersen] at cells a positive field stays
-    positive. At vertices it can undershoot by a percent or two on a coast,
+    positive up to a [`courant_number`][meshax.courant_number] of 1/3 in each
+    forward Euler stage. At vertices it can undershoot by a percent or two on a coast,
     because a coastal vertex sits on the rim of its own dual cell and has
     neighbours on one side only.
 
@@ -543,7 +537,7 @@ class Muscl(Reconstruction):
                 "... edge [dim], edge [dim] -> ... edge", limited[..., side, :], offset
             )
             sides.append(field[..., side] + increment)
-        xp = namespace_of(field, flux)
+        xp = namespace_of(flux, sides[0])
         return xp.where(flux >= 0.0, sides[0], sides[1])
 
     def _volume_factor(
@@ -554,7 +548,7 @@ class Muscl(Reconstruction):
         geometry: MeshGeometry,
     ) -> Float[Array, "*batch volume"]:
         """φ of each volume, the smallest that one of its faces asks for."""
-        xp = namespace_of(field)
+        xp = namespace_of(field, slope)
         # Δ = ∇x · (s_e − s_volume); a pad has none
         offset = _from_centre(geometry.edge_centre[volumes.faces], volumes.centre)
         present = metric_like(volumes.sign != 0, field)
@@ -693,14 +687,13 @@ def advect(
     if boundary_flux is not None:
         msg = "'boundary_flux' is for a field at vertices; at cells 'flux' has it"
         raise BoundaryError(msg)
-    xp = namespace_of(field, flux)
     # +1 where the one cell of a boundary edge is c⁻, so that F_e points outward
-    outward = xp.where(xp.asarray(mesh.edge_cells[:, 0] >= 0), 1.0, -1.0)
-    outward = xp.asarray(outward, dtype=transport.dtype)
+    outward = metric_like(mesh.topology.outward_sign, transport)
     volumes = control_volumes(geometry, at)
     through = boundary_transport(
         mesh.topology, conditions, outward * flux, field[..., volumes.minus]
     )
+    xp = namespace_of(transport, through)
     on_boundary = xp.asarray(mesh.boundary_edges)
     transport = xp.where(on_boundary, outward * through, transport)
     return -divergence(transport, geometry, at=at)
@@ -728,8 +721,7 @@ def _vertex_boundary_outflow(
         )
         raise BoundaryError(msg)
     check_length(boundary_flux, mesh.n_edges, name="boundary_flux", dim="edge")
-    xp = namespace_of(field, boundary_flux)
-    outward = metric_like(np.where(mesh.edge_cells[:, 0] >= 0, 0.5, -0.5), field)
+    outward = metric_like(0.5 * mesh.topology.outward_sign, field)
     # half of U_e leaves through the half edge at each end, with the value there
     half_flux = outward * boundary_flux
     volumes = control_volumes(geometry, "vertex")
@@ -739,6 +731,7 @@ def _vertex_boundary_outflow(
     at_head = boundary_transport(
         mesh.topology, conditions, half_flux, field[..., volumes.plus]
     )
+    xp = namespace_of(at_tail, at_head)
     is_tail = xp.asarray(volumes.sign > 0)
     is_head = xp.asarray(volumes.sign < 0)
     leaving = xp.where(is_tail, at_tail[..., volumes.faces], 0.0)
@@ -793,9 +786,9 @@ def diffuse(
     """
     volumes = control_volumes(geometry, at)
     volumes.check(field)
-    xp = namespace_of(field)
     if at == "vertex":
         weight = metric_like(geometry.edge_weight, field)
+        xp = namespace_of(field, weight)
         unmixing = xp.asarray(geometry.mesh.boundary_edges) & (weight < 0.0)
         # d_e/ℓ_e, or 0 where it is negative along the coast
         conductance = xp.where(unmixing, 0.0, weight)
