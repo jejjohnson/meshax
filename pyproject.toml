@@ -82,7 +82,7 @@ docs = [
     "mkdocstrings[python]>=1.0.8",
     "jupytext>=1.19.6",
     "ipykernel>=7.4.0",
-    "nbconvert>=7.17.2",
+    "nbconvert>=7.18.0",
     # matplotlib + watermark used by the example notebooks during local
     # re-execution. The guarded watermark cell in each notebook no-ops
     # if the package is missing, but installing it here lets the version
