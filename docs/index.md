@@ -42,5 +42,6 @@ The base install runs on NumPy alone. The `scipy` extra adds `meshax.build` and 
 |---|---|
 | Carry a tracer round an island | [Quickstart](guide/quickstart.md) |
 | Step a quasi-geostrophic model, and differentiate it | [Quasi-geostrophic model](guide/quasi_geostrophic.md) |
+| Learn triangle meshes step by step, next to grids and spectral methods | [Boxes, triangles and waves](https://jejjohnson.github.io/gridax/tutorials/), a series hosted by gridax |
 | Know why it is built this way | [Design](design.md) |
 | Find a function | [Capability index](https://jejjohnson.github.io/meshax/reference/capabilities/) |
