@@ -80,7 +80,7 @@ docs = [
     # `objects.inv` is what lets the MyST prose cross-reference into it.
     "zensical>=0.0.74",
     "mkdocstrings[python]>=1.0.8",
-    "jupytext>=1.19.6",
+    "jupytext>=1.19.8",
     "ipykernel>=7.4.0",
     "nbconvert>=7.17.2",
     # matplotlib + watermark used by the example notebooks during local
